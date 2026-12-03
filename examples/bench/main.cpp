@@ -28,7 +28,7 @@
 #include "pico_http/http/headers.hpp"
 #include "pico_http/http/http_service.hpp"
 #include "pico_http/http/message.hpp"
-#include "pico_http/tcp/lwip_tcp_transport.hpp"
+#include "pico_http/tcp/lwip_pico_cyw43/lwip_pico_cyw43_transport.hpp"
 #include "pico_logging/logging/logging.hpp"
 #include "pico_util/containers/fixed_string.hpp"
 #include "pico_util/heap/heap_watermark.hpp"
@@ -41,7 +41,7 @@ using pico_http::Disposition;
 using pico_http::HTTPRequestView;
 using pico_http::HTTPResponse;
 using pico_http::HttpService;
-using pico_http::LwipTcpTransport;
+using pico_http::LwipPicoCyw43Transport;
 using pico_http::StaticBody;
 
 namespace {
@@ -347,10 +347,10 @@ Disposition handle_upload(const HTTPRequestView& req, HTTPResponse& res) {
 // The counters are served as JSON (OR-2).
 void handle_stats(const HttpService& server, HTTPResponse& res) {
     const HttpService::Statistics& stats = server.statistics();
-    const LwipTcpTransport::LockHoldStats lock =
-        LwipTcpTransport::lock_hold_stats();
-    const LwipTcpTransport::ReceiveStats receive =
-        LwipTcpTransport::receive_stats();
+    const LwipPicoCyw43Transport::LockHoldStats lock =
+        LwipPicoCyw43Transport::lock_hold_stats();
+    const LwipPicoCyw43Transport::ReceiveStats receive =
+        LwipPicoCyw43Transport::receive_stats();
     auto uptime = to_ms_since_boot(get_absolute_time());
     // Widening here avoids a -Wuseless-cast when uint32_t is unsigned long.
     // google-runtime-int: unsigned long matches snprintf %lu.
@@ -721,8 +721,8 @@ bool register_routes(HttpService& server, DeferredWorkTable& deferred_work) {
                  // disconnects (RR-4).
                  const std::size_t open = server.active_connections();
                  server.reset_statistics();
-                 LwipTcpTransport::reset_lock_hold_stats();
-                 LwipTcpTransport::reset_receive_stats();
+                 LwipPicoCyw43Transport::reset_lock_hold_stats();
+                 LwipPicoCyw43Transport::reset_receive_stats();
                  arm_heap_growth_tracking();
                  std::array<char, 48> buf{};
                  const int len = std::snprintf(
@@ -775,8 +775,8 @@ int main() {
 
     // The inline connection buffers make HttpService too large for the main
     // stack.
-    auto server_ptr =
-        std::make_unique<HttpService>(std::make_unique<LwipTcpTransport>());
+    auto server_ptr = std::make_unique<HttpService>(
+        std::make_unique<LwipPicoCyw43Transport>());
     HttpService& server = *server_ptr;
     if (!register_routes(server, deferred_work)) {
         PICO_LOG_ERROR << "A route was rejected: pattern exceeds the table's "

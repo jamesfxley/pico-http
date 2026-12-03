@@ -115,7 +115,9 @@ if(PICO_HTTP_ENABLE_INSTALL)
     # Only targets built in this configuration are exported: firmware lwIP or
     # host test support.
     if(PICO_HTTP_BUILD_FIRMWARE)
-        list(APPEND PICO_HTTP_EXPORT_TARGETS pico_http_tcp_lwip)
+        list(APPEND PICO_HTTP_EXPORT_TARGETS
+            pico_http_lwip_raw
+            pico_http_lwip_pico_cyw43)
     else()
         list(APPEND PICO_HTTP_EXPORT_TARGETS pico_http_testing)
     endif()

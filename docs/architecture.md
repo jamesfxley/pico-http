@@ -16,7 +16,11 @@ This guide describes the implementation. Requirement tags refer to the
    │ transport core            src/tcp/   │  ConnectionId · SlotTable ·
    │                                      │  TimeoutScheduler
    ├──────────────────────────────────────┤
-   │ LwipTcpTransport     src/tcp/lwip/   │  firmware: lwIP raw API, NO_SYS=1
+   │ LwipRawTransport  src/tcp/lwip_raw/  │  lwIP raw API; the platform
+   │   uses ILwipPlatform                 │  supplies lock, clocks, scan
+   │                                      │  and completion path
+   │ LwipPicoCyw43Platform                │  firmware: cyw43_arch, async
+   │   src/tcp/lwip_pico_cyw43/           │  context, NO_SYS=1
    │ FakeTcpTransport     src/testing/    │  host: simulated wire for tests
    └──────────────────────────────────────┘
 
@@ -37,8 +41,8 @@ profiles are host-tested, and the advertised receive window must equal
 `TCP_WND`.
 
 The HTTP layer has no lwIP dependency. Host tests exercise parsing,
-backpressure, timeouts and errors through `FakeTcpTransport`. The lwIP adapter
-requires hardware tests.
+backpressure, timeouts and errors through `FakeTcpTransport`. The lwIP transport
+and its Pico glue require hardware tests.
 
 ## Connection identity and slots
 
@@ -49,7 +53,7 @@ pointers do not cross the public interface.
 
 Both layers keep fixed slot arrays sized to `MAX_CONNECTIONS` (8):
 
-- Transport slot (`LwipTcpTransport::Slot`): the `tcp_pcb*`, a `TxRing`,
+- Transport slot (`LwipRawTransport::Slot`): the `tcp_pcb*`, a `TxRing`,
   and drain-close state.
 - Service slot (`HttpService::Conn`): parser state, the RX assembly
   buffer, response-writer state, keep-alive counters.
@@ -222,7 +226,7 @@ increasing value storage also increases accepted line length.
 | Parser (incl. fuzz corpus) | ✔ `pico_http_http_tests`, `pico_http_parser_fuzz` | t10 boundary matrix |
 | Slot/ID/timeout/ring primitives | ✔ `pico_http_tcp_tests`, `pico_http_util_tests` | — |
 | HTTP service (backpressure, keep-alive, timeouts, errors) | ✔ against `FakeTcpTransport` | t1–t22 |
-| lwIP glue (`LwipTcpTransport`) | — | t1 receive-callback timing (PR-2), t8 RST robustness, t9 slowloris, t11 256 KB download, t14 timeout precision, t22 every receive window held at once |
+| lwIP transport and Pico glue (`LwipRawTransport`, `LwipPicoCyw43Platform`) | — | t1 receive-callback timing (PR-2), t8 RST robustness, t9 slowloris, t11 256 KB download, t14 timeout precision, t22 every receive window held at once |
 
 Device validation uses Pico 2 W. The [benchmark](../examples/bench/README.md)
 produces [baseline records](../examples/bench/baselines/); reference records

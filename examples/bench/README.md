@@ -1,7 +1,7 @@
 # pico-http benchmark example
 
 The benchmark firmware serves routes over `HttpService` and
-`LwipTcpTransport`. The host driver `bench.py` checks protocol behaviour,
+`LwipPicoCyw43Transport`. The host driver `bench.py` checks protocol behaviour,
 recovery, flow control and allocation, and records network performance for
 review. [Architecture](../../docs/architecture.md) describes the server.
 

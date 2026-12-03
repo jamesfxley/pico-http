@@ -35,6 +35,7 @@ explicitly.
 <!-- example: readme_quick_start -->
 ```cpp
 #include <pico_http/pico_http.hpp>
+#include <pico_http/tcp/lwip_pico_cyw43/default_service.hpp>
 
 auto server = pico_http::make_http_service();  // firmware builds
 const bool routed = server->add_route(
@@ -68,12 +69,13 @@ server.start(80);
 |---|---|
 | `pico_http::http` | `HttpService` (routing, incremental parsing, streaming responses, keep-alive, timeouts, statistics) and the `HTTPRequestView`/`HTTPResponse` message types |
 | `pico_http::tcp` | The host-safe `ITcpTransport` interface, connection IDs, slot table, timeout scheduler |
-| `pico_http::tcp_lwip` | `LwipTcpTransport`, the lwIP raw-API implementation (firmware builds) |
+| `pico_http::lwip_raw` | `LwipRawTransport`, the generic lwIP raw-API transport (firmware builds). Its sources name no Pico SDK header and take the lwIP lock, clocks, periodic scan and completion path from `ILwipPlatform`; the target itself exists only in Pico SDK builds, which supply lwIP and its port headers |
+| `pico_http::lwip_pico_cyw43` | `LwipPicoCyw43Platform` (cyw43_arch, async context, critical section), `LwipPicoCyw43Transport` and `make_http_service()` from `pico_http/tcp/lwip_pico_cyw43/default_service.hpp` (firmware builds). `pico_http::core` links it in firmware builds |
 | `pico_http::config` | The sizing profile, boundary limits and slot count. Carries the profile selection as a usage requirement, so a consumer is compiled against the same layout it links |
 | `pico_http::util` | `TxRing`, the header-only transmit ring. `FixedString` and the byte accessors are pico-util's |
-| `pico_http::lwipopts_assertions` | What this library requires of the application's `lwipopts.h`. Assertions only; it defines no lwIP option |
+| `pico_http::lwipopts_assertions` | What the generic lwIP transport requires of the application's `lwipopts.h`; the Pico glue asserts `NO_SYS == 1` itself. Assertions only; it defines no lwIP option |
 | `pico_http::lwipopts_fallback` | A reference configuration meeting them, to copy or to name in `PICO_LWIPOPTS_TARGET`. Outside the automatic link graph |
-| `pico_http::testing` | `FakeTcpTransport` and `ServiceHarness`: drive the HTTP layer from host tests (deliver bytes, ack sends, inject RSTs, advance time). Exported with the package from a host build; a firmware build exports `tcp_lwip` instead |
+| `pico_http::testing` | `FakeTcpTransport` and `ServiceHarness`: drive the HTTP layer from host tests (deliver bytes, ack sends, inject RSTs, advance time). Exported with the package from a host build; a firmware build exports `lwip_raw` and `lwip_pico_cyw43` instead |
 | `pico_http::core` | Umbrella INTERFACE target linking the library targets above |
 
 Product dependency pins live in CMakeLists.txt: pico-util for the library, and

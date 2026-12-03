@@ -96,7 +96,7 @@ void FakeTcpTransport::consume(ConnectionId client, std::size_t bytes) {
 void FakeTcpTransport::advance_time(std::uint32_t ms) {
     now_ms_ += ms;
     if (server_closed_) {
-        // LwipTcpTransport::close_server() removes its timeout worker, so no
+        // LwipRawTransport::close_server() removes its timeout worker, so no
         // sweep runs. The clock still advances so a test can close, wait and
         // listen again.
         return;

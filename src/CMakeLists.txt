@@ -45,3 +45,11 @@ target_link_libraries(pico_http_core INTERFACE
     pico_http::tcp
     pico_http::http
 )
+
+# Firmware builds also get the Pico glue and its factory, so a consumer linking
+# the core keeps make_http_service().
+if(PICO_HTTP_BUILD_FIRMWARE)
+    target_link_libraries(pico_http_core INTERFACE
+        pico_http::lwip_pico_cyw43
+    )
+endif()

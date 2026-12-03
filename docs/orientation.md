@@ -37,11 +37,17 @@ evidence.
 
 - `src/http/` holds the service, parser, messages and route table.
 - `src/tcp/` holds the portable transport interface, slot table and deadline
-  scheduler. `src/tcp/lwip/` supplies the firmware adapter.
+  scheduler. `src/tcp/lwip_raw/` holds the generic lwIP raw-API transport,
+  which takes its platform services through `ILwipPlatform`; its CMake target
+  is built only with the Pico SDK, which supplies lwIP.
+  `src/tcp/lwip_pico_cyw43/` holds the Pico cyw43 implementation of that
+  interface and the `make_http_service()` factory.
 - `src/util/` holds `TxRing`. `FixedString`, byte accessors and `HeapWatermark`
   belong to pico-util. Only the benchmark links `HeapWatermark`.
 - `src/testing/` holds `FakeTcpTransport` for host tests of the HTTP layer.
-- `src/lwipopts/` asserts application configuration in one translation unit.
+- `src/lwipopts/` asserts the application configuration that any platform
+  needs, in one translation unit; the Pico glue asserts its own options in
+  `src/tcp/lwip_pico_cyw43/`.
   `src/lwipopts_reference/` supplies an explicitly selected reference
   configuration. Neither is linked automatically.
 - `src/config/` carries sizes and profile definitions as INTERFACE usage

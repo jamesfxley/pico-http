@@ -32,6 +32,7 @@
 #include <pico_http/http/http_service.hpp>
 #include <pico_http/http/message.hpp>
 #include <pico_http/pico_http.hpp>
+#include <pico_http/tcp/lwip_pico_cyw43/default_service.hpp>
 #include <ranges>
 #include <span>
 #include <system_error>
