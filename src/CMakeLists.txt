@@ -40,7 +40,6 @@ target_include_directories(pico_http_core INTERFACE
 target_compile_features(pico_http_core INTERFACE cxx_std_20)
 
 target_link_libraries(pico_http_core INTERFACE
-    pico_logging::core
     pico_http::config
     pico_http::util
     pico_http::tcp

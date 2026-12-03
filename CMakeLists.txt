@@ -2,8 +2,9 @@ cmake_minimum_required(VERSION 3.26)
 
 include(cmake/pico_family_bootstrap.cmake)
 
-# Firmware needs CYW43 for its radio and RP2350 for pico-logging; only the
-# consumer-selected board is checked (AR-12).
+# Firmware needs CYW43 for its radio, and the device suite and footprint
+# budget cover only the RP2350 (FW-1); only the consumer-selected board is
+# checked (AR-12).
 pico_family_bootstrap(PICO_HTTP PLATFORM rp2350 CYW43)
 
 project(pico_http VERSION 0.1.0 LANGUAGES C CXX ASM)
@@ -48,16 +49,20 @@ house_cxx_declare_install_option(PICO_HTTP)
 
 # Exported targets need their dependencies in an export set, so dependency
 # install rules are enabled before fetching.
-pico_family_propagate_install(PICO_HTTP PICO_LOGGING)
-
 pico_family_propagate_install(PICO_HTTP PICO_UTIL)
-pico_family_dependency(pico_logging
-    REPOSITORY https://github.com/jamesfxley/pico-logging.git
-    REVISION 724f4555863d60fb68b1ddff944c0ce89398c16a)
 pico_family_dependency(pico_util
     REPOSITORY https://github.com/jamesfxley/pico-util.git
     REVISION 870e68b33012c9052d3336be4ad9abd58d44d4d1)
-pico_family_make_available(pico_logging pico_util)
+pico_family_make_available(pico_util)
+
+# Only the firmware examples log; the library and its package do not depend
+# on pico-logging.
+if(PICO_HTTP_ENABLE_EXAMPLES AND PICO_HTTP_BUILD_FIRMWARE)
+    pico_family_dependency(pico_logging
+        REPOSITORY https://github.com/jamesfxley/pico-logging.git
+        REVISION 724f4555863d60fb68b1ddff944c0ce89398c16a)
+    pico_family_make_available(pico_logging)
+endif()
 
 set(PICO_LWIPOPTS_TARGET "" CACHE STRING "Target carrying the application's lwipopts.h")
 set(PICO_HTTP_WIFI_SSID "" CACHE STRING "Wi-Fi SSID the example firmware should join")
@@ -121,6 +126,6 @@ if(PICO_HTTP_ENABLE_INSTALL)
         CONFIG_SNIPPET "${PICO_HTTP_SDK_CONFIG}"
         NAMESPACE pico_http
         TARGETS ${PICO_HTTP_EXPORT_TARGETS}
-        DEPENDS pico_logging pico_util
+        DEPENDS pico_util
     )
 endif()
