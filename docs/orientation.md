@@ -1,8 +1,9 @@
 # pico-http
 
 pico-http is a C++20 HTTP/1.1 server over raw lwIP for Pico 2 W (RP2350).
-It depends on pico-logging and pico-util and uses House through the pinned
-pico-tooling family. This guide covers local commands, layout and constraints.
+It depends on pico-util, and its firmware examples also use pico-logging. It
+uses House through the pinned pico-tooling family. This guide covers local
+commands, layout and constraints.
 
 The [pinned standard](../infra/house/standard/README.md) owns engineering
 and C++ policy.

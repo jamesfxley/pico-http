@@ -12,18 +12,15 @@ RP2040 footprint budget is specified.
 
 ### Why it is not built
 
-pico-http depends on pico-logging, whose lock-free assertions do not hold on
-the RP2040's ARMv6-M core (pico-logging:FW-1), so the library cannot build for
-that board until that entry is built. Validation then needs a Pico W on the
-bench.
+Validation needs a Pico W on the bench. Admitting the board before its run and
+budget exist would claim support that no record shows.
 
 ### What would have to be true to build it
 
-pico-logging:FW-1 is built. Then `PLATFORM rp2350` is dropped from this
-library's bootstrap, the device suite runs on a Pico W through the
-repository's device path with the measurements recorded in a run record, an
-RP2040 footprint budget is specified, and the specification and README
-hardware rows are updated.
+The device suite runs on a Pico W through the repository's device path with
+the measurements recorded in a run record, an RP2040 footprint budget is
+specified, `PLATFORM rp2350` is dropped from this library's bootstrap, and the
+specification and README hardware rows are updated.
 
 ### Version cost
 
@@ -32,7 +29,7 @@ configuration.
 
 ### Affected repositories
 
-pico-http; pico-logging:FW-1.
+pico-http.
 
 ## FW-2 — Handler execution on the second core
 

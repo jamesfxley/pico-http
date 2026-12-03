@@ -76,7 +76,8 @@ server.start(80);
 | `pico_http::testing` | `FakeTcpTransport` and `ServiceHarness`: drive the HTTP layer from host tests (deliver bytes, ack sends, inject RSTs, advance time). Exported with the package from a host build; a firmware build exports `tcp_lwip` instead |
 | `pico_http::core` | Umbrella INTERFACE target linking the library targets above |
 
-Product dependency pins for pico-logging and pico-util live in CMakeLists.txt.
+Product dependency pins live in CMakeLists.txt: pico-util for the library, and
+pico-logging for the firmware examples only.
 The `infra` submodule supplies the pinned family and House build support.
 Source overrides are explicit; sibling checkouts are not discovered.
 

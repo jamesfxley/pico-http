@@ -184,11 +184,10 @@ distinguishes a copied body, a copied body without Content-Type, and an
 oversized body rejected with no copy (BR-14). The last produces the fixed 500
 and increments `responses_refused`.
 
-The library re-exports no pico-logging error type. `BodyResult` records
-outcomes, including two successful copies. `ParseResult` retains protocol
-numeric values: zero means incomplete, and `is_error()` compares against
-`FIRST_ERROR_STATUS`. It therefore cannot use the `pico_util::Result`
-convention that zero means success.
+`BodyResult` records outcomes, including two successful copies.
+`ParseResult` retains protocol numeric values: zero means incomplete, and
+`is_error()` compares against `FIRST_ERROR_STATUS`. It therefore cannot use
+the `pico_util::Result` convention that zero means success.
 
 ## Observability
 
