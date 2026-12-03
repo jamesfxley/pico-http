@@ -53,10 +53,10 @@ pico_family_propagate_install(PICO_HTTP PICO_LOGGING)
 pico_family_propagate_install(PICO_HTTP PICO_UTIL)
 pico_family_dependency(pico_logging
     REPOSITORY https://github.com/jamesfxley/pico-logging.git
-    REVISION 724f4555863d60fb68b1ddff944c0ce89398c16a)
+    REVISION 4fab1e36f1236eb08303f6a40cb7843dcaf9e089)
 pico_family_dependency(pico_util
     REPOSITORY https://github.com/jamesfxley/pico-util.git
-    REVISION 870e68b33012c9052d3336be4ad9abd58d44d4d1)
+    REVISION 27194947f8f85a0867742b20e263ea5b15170eaf)
 pico_family_make_available(pico_logging pico_util)
 
 set(PICO_LWIPOPTS_TARGET "" CACHE STRING "Target carrying the application's lwipopts.h")
