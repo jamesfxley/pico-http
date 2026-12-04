@@ -5,3 +5,8 @@
 # The consumer gate builds this separate project against installed packages.
 # Neither local compile database includes its translation unit.
 tests/consumer/*
+
+# The consumer gate builds this separate project against an installed package
+# and the consumer's own lwIP. Neither local compile database includes its
+# translation unit.
+tests/consumer-lwip-raw/*
