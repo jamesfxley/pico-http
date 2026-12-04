@@ -1,6 +1,7 @@
 # pico-http
 
-pico-http is a C++20 HTTP/1.1 server over raw lwIP for Pico 2 W (RP2350).
+pico-http is a C++20 HTTP/1.1 server over raw lwIP for Pico 2 W (RP2350), with
+a POSIX socket transport for Linux hosts.
 It depends on pico-util, and its firmware examples also use pico-logging. It
 uses House through the pinned pico-tooling family. This guide covers local
 commands, layout and constraints.
@@ -50,7 +51,12 @@ evidence.
   it creates with `tests/lwip_raw/host_lwip.cmake`, the file the host tests and
   the producer also use.
   `src/tcp/lwip_pico_cyw43/` holds the Pico cyw43 implementation of that
-  interface and the `make_http_service()` factory.
+  interface and the `make_http_service()` factory. `src/tcp/posix/` holds
+  `PosixTransport` for Linux hosts: the application calls `poll_once()` on its
+  own thread, and the target needs no lwIP. It is built when the system is
+  Linux and the build is not firmware, and the package exports it with the
+  host targets; the consumer gate links it, and `tests/posix/` runs it over
+  loopback sockets.
 - `src/util/` holds `TxRing`. `FixedString`, byte accessors and `HeapWatermark`
   belong to pico-util. Only the benchmark links `HeapWatermark`.
 - `src/testing/` holds `FakeTcpTransport` for host tests of the HTTP layer.

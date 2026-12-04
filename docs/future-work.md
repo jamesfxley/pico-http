@@ -139,3 +139,33 @@ Not breaking under `EN-06.1`: it adds records and changes no interface.
 ### Affected repositories
 
 pico-http.
+
+## FW-5 — The POSIX transport on hosts other than Linux
+
+### What is absent
+
+`pico_http::posix` is built only on Linux. macOS, the BSDs and Windows
+configure without it.
+
+### Why it is not built
+
+The transport creates its sockets and pipe with `accept4()`, `pipe2()` and the
+`SOCK_NONBLOCK` and `SOCK_CLOEXEC` flags, which Linux and some BSDs provide. A
+host without them sets the flags afterwards with `fcntl()`, a variadic call
+that the repository's lint forbids without a suppression, and nothing here
+runs on those hosts to test it. Windows has no `poll(2)` or `pipe2()`.
+
+### What would have to be true to build it
+
+A host that provides the calls above is added to the build condition and its
+host tests run in CI. A host that lacks them needs a design for setting the
+flags that the lint accepts, or an approved suppression, and a test run on that
+host.
+
+### Version cost
+
+Not breaking under `EN-06.1`: it adds a target on hosts that lack it.
+
+### Affected repositories
+
+pico-http.

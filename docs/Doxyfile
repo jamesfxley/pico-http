@@ -14,5 +14,6 @@ INPUT         = src/include \
                 src/testing/include \
                 src/tcp/lwip_pico_cyw43/include \
                 src/tcp/lwip_raw/include \
+                src/tcp/posix/include \
                 src/lwipopts/include \
                 src/lwipopts_reference/include

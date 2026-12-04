@@ -91,3 +91,38 @@ TEST(TimeoutSchedulerTest, ReArmDuringExpiryScanReschedules) {
     EXPECT_TRUE(sched.armed(0));
     EXPECT_TRUE(collect_expired(sched, 400U).size() == 1U);
 }
+
+// AR-7: a transport that sleeps until the nearest deadline uses the same
+// wrap-safe arithmetic as expiry.
+TEST(TimeoutSchedulerTest, MsUntilNextIsEmptyWithNothingArmed) {
+    const TimeoutScheduler<2> sched;
+    EXPECT_FALSE(sched.ms_until_next(0U).has_value());
+}
+
+TEST(TimeoutSchedulerTest, MsUntilNextReportsTheNearestArmedDeadline) {
+    TimeoutScheduler<3> sched;
+    sched.arm(0, 500U, KIND_HEADER);
+    sched.arm(1, 300U, KIND_IDLE);
+    sched.arm(2, 100U, KIND_IDLE);
+    sched.disarm(2);
+
+    EXPECT_EQ(sched.ms_until_next(100U), 200U);
+    EXPECT_EQ(sched.ms_until_next(299U), 1U);
+}
+
+TEST(TimeoutSchedulerTest, MsUntilNextIsZeroOncePast) {
+    TimeoutScheduler<1> sched;
+    sched.arm(0, 300U, KIND_IDLE);
+
+    EXPECT_EQ(sched.ms_until_next(300U), 0U);
+    EXPECT_EQ(sched.ms_until_next(450U), 0U);
+}
+
+TEST(TimeoutSchedulerTest, MsUntilNextIsCorrectAcrossThe32BitWrap) {
+    constexpr std::uint32_t MAX = std::numeric_limits<std::uint32_t>::max();
+    TimeoutScheduler<1> sched;
+    sched.arm(0, 10U, KIND_IDLE);  // 16 ms after MAX - 5
+
+    EXPECT_EQ(sched.ms_until_next(MAX - 5U), 16U);
+    EXPECT_EQ(sched.ms_until_next(11U), 0U);
+}

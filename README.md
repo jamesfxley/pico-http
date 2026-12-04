@@ -2,7 +2,8 @@
 
 [![CI](https://github.com/jamesfxley/pico-http/actions/workflows/ci.yml/badge.svg)](https://github.com/jamesfxley/pico-http/actions/workflows/ci.yml)
 
-pico-http is a C++20 HTTP server for Raspberry Pi Pico 2 W. Fixed connection
+pico-http is a C++20 HTTP server for Raspberry Pi Pico 2 W, with a transport
+for serving from a Linux host. Fixed connection
 slots, parser buffers and a transmit ring bound its core storage. Boundary
 failures return HTTP errors; the connection cap rejects excess connections at
 TCP level. The [allocation model](docs/architecture.md#allocation) describes
@@ -70,6 +71,7 @@ server.start(80);
 | `pico_http::http` | `HttpService` (routing, incremental parsing, streaming responses, keep-alive, timeouts, statistics) and the `HTTPRequestView`/`HTTPResponse` message types |
 | `pico_http::tcp` | The host-safe `ITcpTransport` interface, connection IDs, slot table, timeout scheduler |
 | `pico_http::lwip_raw` | `LwipRawTransport`, the generic lwIP raw-API transport. Its sources name no Pico SDK header and take the lwIP lock, clocks, periodic scan and completion path from `ILwipPlatform`. It builds in firmware builds against the SDK's lwIP, and in a build without the SDK that names its lwIP in `PICO_HTTP_LWIP_TARGET`; host tests build it over a loopback lwIP |
+| `pico_http::posix` | `PosixTransport`, a transport over non-blocking POSIX sockets for Linux hosts. The application calls `poll_once()` on its own thread and every callback runs inside it; `poll(2)` supplies readiness and a self-pipe wakes it for deferred completions. It needs no lwIP and no Pico SDK, is never built for firmware or on a host that is not Linux, and installs with the host package |
 | `pico_http::lwip_pico_cyw43` | `LwipPicoCyw43Platform` (cyw43_arch, async context, critical section), `LwipPicoCyw43Transport` and `make_http_service()` from `pico_http/tcp/lwip_pico_cyw43/default_service.hpp` (firmware builds). `pico_http::core` links it in firmware builds |
 | `pico_http::config` | The sizing profile, boundary limits and slot count. Carries the profile selection as a usage requirement, so a consumer is compiled against the same layout it links |
 | `pico_http::util` | `TxRing`, the header-only transmit ring. `FixedString` and the byte accessors are pico-util's |
@@ -82,6 +84,20 @@ Product dependency pins live in CMakeLists.txt: pico-util for the library, and
 pico-logging for the firmware examples only.
 The `infra` submodule supplies the pinned family and House build support.
 Source overrides are explicit; sibling checkouts are not discovered.
+
+## Serving from a Linux host
+
+On a Linux host, link `pico_http::posix` and `pico_http::http`, give the
+service a `PosixTransport` and call `poll_once()` in a loop on your own thread.
+No thread is started for you. The transport listens on the IPv6 wildcard
+address, which also accepts IPv4. The [usage guide](docs/usage-guide.md#serving-from-a-linux-host)
+has the loop, its threading rules and how its receive window and drain close
+differ from the lwIP transport. An installed host package exports the target:
+
+```cmake
+find_package(pico_http CONFIG REQUIRED)
+target_link_libraries(app PRIVATE pico_http::posix pico_http::http)
+```
 
 ## Building without the Pico SDK
 

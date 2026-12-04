@@ -7,6 +7,10 @@ if(PICO_HTTP_HOST_LWIP_TEST)
     add_subdirectory(lwip_raw)
 endif()
 add_subdirectory(http)
+# The POSIX transport runs over loopback sockets and needs no lwIP.
+if(PICO_HTTP_BUILD_POSIX)
+    add_subdirectory(posix)
+endif()
 add_subdirectory(config)
 # The fake transport is built only for host tests.
 if(NOT PICO_HTTP_BUILD_FIRMWARE)

@@ -11,6 +11,9 @@
 // The installed package includes the transport extension header.
 #include "pico_http/tcp/transport_base.hpp"
 #include "pico_http/testing/fake_tcp_transport.hpp"
+#ifdef CONSUMER_POSIX
+#include "pico_http/tcp/posix/posix_transport.hpp"
+#endif
 
 namespace {
 
@@ -92,6 +95,17 @@ int main() {
         as_interface.is_open(pico_http::tcp::ConnectionId{})) {
         return 1;
     }
+
+#ifdef CONSUMER_POSIX
+    // The Linux host package carries the POSIX transport. Listening on an
+    // ephemeral port and polling once checks its archive linkage.
+    pico_http::PosixTransport posix;
+    if (!posix.listen(0) || posix.bound_port() == 0 ||
+        posix.poll_once(0) != pico_http::PollStatus::IDLE) {
+        std::puts("the installed package's PosixTransport did not run");
+        return 1;
+    }
+#endif
 
     // Construction compares the consumer layout with the archive, including
     // profile fields not checked by the assertions above.
