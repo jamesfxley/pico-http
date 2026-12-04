@@ -132,6 +132,13 @@ if(PICO_HTTP_BUILD_FIRMWARE OR PICO_HTTP_LWIP_TARGET
    OR PICO_HTTP_HOST_LWIP_TEST)
     set(PICO_HTTP_BUILD_LWIP_RAW ON)
 endif()
+# posix is built for Linux hosts. It uses accept4(), pipe2() and the SOCK_*
+# creation flags, which Linux provides; firmware and other hosts configure
+# without it.
+set(PICO_HTTP_BUILD_POSIX OFF)
+if(NOT PICO_HTTP_BUILD_FIRMWARE AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(PICO_HTTP_BUILD_POSIX ON)
+endif()
 set(PICO_HTTP_WIFI_SSID "" CACHE STRING "Wi-Fi SSID the example firmware should join")
 set(PICO_HTTP_WIFI_PASSWORD "" CACHE STRING "Wi-Fi password (WPA2-PSK)")
 
@@ -188,6 +195,12 @@ if(PICO_HTTP_ENABLE_INSTALL)
             pico_http_lwip_pico_cyw43)
     else()
         list(APPEND PICO_HTTP_EXPORT_TARGETS pico_http_testing)
+    endif()
+
+    # It has no dependency outside the package, so it belongs to the main
+    # export set rather than a component.
+    if(PICO_HTTP_BUILD_POSIX)
+        list(APPEND PICO_HTTP_EXPORT_TARGETS pico_http_posix)
     endif()
 
     # The helper below installs one export set under this package name, and

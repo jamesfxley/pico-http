@@ -21,6 +21,8 @@ This guide describes the implementation. Requirement tags refer to the
    │                                      │  and completion path
    │ LwipPicoCyw43Platform                │  firmware: cyw43_arch, async
    │   src/tcp/lwip_pico_cyw43/           │  context, NO_SYS=1
+   │ PosixTransport    src/tcp/posix/     │  Linux host: POSIX sockets,
+   │                                      │  poll(2) + self-pipe, app thread
    │ FakeTcpTransport     src/testing/    │  host: simulated wire for tests
    └──────────────────────────────────────┘
 
@@ -40,7 +42,7 @@ application owns lwIP configuration; the reference module supplies an example
 profiles are host-tested, and the advertised receive window must equal
 `TCP_WND`.
 
-The HTTP layer has no lwIP dependency. Host tests exercise parsing,
+The HTTP layer has no lwIP dependency, and neither has `PosixTransport`. Host tests exercise parsing,
 backpressure, timeouts and errors through `FakeTcpTransport`. `LwipRawTransport`
 builds without the Pico SDK, so host tests also run it over lwIP's loopback
 interface with a fake `ILwipPlatform` (`tests/lwip_raw/`). Its Pico glue, and
@@ -62,6 +64,38 @@ Both layers keep fixed slot arrays sized to `MAX_CONNECTIONS` (8):
 
 A connection beyond `MAX_CONNECTIONS` receives TCP RST before HTTP state is
 created (RR-3). `on_refused` increments `refusals_slot_full`.
+
+## POSIX transport
+
+`PosixTransport` (`src/tcp/posix/`) implements `ITcpTransport` over sockets on
+a Linux host, on `TransportBase` like `LwipRawTransport`. It starts no thread.
+The application calls `poll_once()`, which builds a `poll(2)` set on the stack
+from the wake-up pipe, the listener and the live slots, sleeps until the
+nearest deadline or the caller's timeout, then services what is ready under a
+`CallbackScope` per unit of work. All callbacks run there.
+
+- Slots hold the socket, the TX ring and the unconsumed-byte count. The ring
+  keeps bytes the kernel has not yet taken; a successful `send(2)` releases
+  them at once, because the kernel owns them from then.
+- `send()` copies into the ring, writes through at once, and sets a flag so
+  that `poll_once()` raises `on_writable()` when ring space is free. A write
+  error found inside `send()` marks the slot failed instead of tearing it down,
+  so no disconnect callback can run inside `send()`; the next `poll_once()`
+  reports it.
+- The RX window is the slot's unconsumed-byte count (AR-6). One buffer shared
+  by all slots serves every read, since `on_receive()` borrows its span.
+- A drain close is `shutdown(SHUT_WR)` after the ring empties, then reading
+  and discarding until the peer's FIN (TR-5). The specification owns how both
+  differ from lwIP.
+- `signal_completion()` writes one byte to a non-blocking self-pipe. `poll_once()`
+  drains the pipe before `on_poll()`, so a completion published before its
+  signal is either seen by that `on_poll()` or leaves a byte for the next call
+  (AR-9). The completion lock is a `std::mutex`.
+- The clock is a `TransportBase` hook, so host tests replace it to move
+  time without sleeping.
+
+Host tests run it over loopback sockets with a real peer socket
+(`tests/posix/`).
 
 ## Connection teardown
 
@@ -229,6 +263,7 @@ increasing value storage also increases accepted line length.
 | Slot/ID/timeout/ring primitives | ✔ `pico_http_tcp_tests`, `pico_http_util_tests` | — |
 | HTTP service (backpressure, keep-alive, timeouts, errors) | ✔ against `FakeTcpTransport` | t1–t22 |
 | Generic lwIP transport (`LwipRawTransport`) over loopback lwIP, a fake platform and a raw-API client | ✔ `pico_http_lwip_raw_tests` | t1 receive-callback timing (PR-2), t8 RST robustness, t9 slowloris, t11 256 KB download, t14 timeout precision, t22 every receive window held at once |
+| POSIX transport (`PosixTransport`) over loopback sockets with a real peer | ✔ `pico_http_posix_tests` | — |
 | Pico glue (`LwipPicoCyw43Platform`, `LwipPicoCyw43Transport`) | — | t1 receive-callback timing (PR-2), t8 RST robustness, t9 slowloris, t11 256 KB download, t14 timeout precision, t22 every receive window held at once |
 
 Device validation uses Pico 2 W. The [benchmark](../examples/bench/README.md)

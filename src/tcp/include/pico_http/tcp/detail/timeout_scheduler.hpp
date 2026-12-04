@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 /// \file timeout_scheduler.hpp
 /// Per-slot deadlines with wrap-safe millisecond arithmetic (AR-7).
@@ -41,6 +42,31 @@ class TimeoutScheduler {
 
     [[nodiscard]] bool armed(std::size_t index) const noexcept {
         return index < Capacity && entries_[index].active;
+    }
+
+    /// Milliseconds from `now_ms` until the earliest armed deadline: zero when
+    /// one has been reached, empty when none is armed. A transport that
+    /// sleeps between events sleeps at most this long. The wrap-safe
+    /// comparison of time_reached() applies.
+    ///
+    /// This header is installed because PosixTransport uses the call, but it
+    /// is detail, not public API.
+    [[nodiscard]] std::optional<std::uint32_t> ms_until_next(
+        std::uint32_t now_ms) const noexcept {
+        std::optional<std::uint32_t> soonest;
+        for (const Entry& entry : entries_) {
+            if (!entry.active) {
+                continue;
+            }
+            const auto remaining =
+                static_cast<std::int32_t>(entry.deadline_ms - now_ms);
+            const std::uint32_t ms =
+                remaining > 0 ? static_cast<std::uint32_t>(remaining) : 0U;
+            if (!soonest.has_value() || ms < *soonest) {
+                soonest = ms;
+            }
+        }
+        return soonest;
     }
 
     /// Disarm expired slots before invoking fn, so fn may re-arm them. The
