@@ -26,9 +26,9 @@ This guide describes the implementation. Requirement tags refer to the
 
    src/config/   sizing profile, boundary limits, slot count  (every sizing layer)
    src/util/     TxRing  (FixedString and as_bytes are pico-util's)
-   src/lwipopts/ what is required of the application's lwipopts.h (firmware)
+   src/lwipopts/ what is required of the application's lwipopts.h
    src/lwipopts_reference/
-                 a reference configuration meeting it (firmware)
+                 a reference configuration meeting it
    src/include/  pico_http.hpp umbrella and version constants
 ```
 
@@ -41,8 +41,10 @@ profiles are host-tested, and the advertised receive window must equal
 `TCP_WND`.
 
 The HTTP layer has no lwIP dependency. Host tests exercise parsing,
-backpressure, timeouts and errors through `FakeTcpTransport`. The lwIP transport
-and its Pico glue require hardware tests.
+backpressure, timeouts and errors through `FakeTcpTransport`. `LwipRawTransport`
+builds without the Pico SDK, so host tests also run it over lwIP's loopback
+interface with a fake `ILwipPlatform` (`tests/lwip_raw/`). Its Pico glue, and
+the transport on the device's network path, require hardware tests.
 
 ## Connection identity and slots
 
@@ -226,7 +228,8 @@ increasing value storage also increases accepted line length.
 | Parser (incl. fuzz corpus) | ✔ `pico_http_http_tests`, `pico_http_parser_fuzz` | t10 boundary matrix |
 | Slot/ID/timeout/ring primitives | ✔ `pico_http_tcp_tests`, `pico_http_util_tests` | — |
 | HTTP service (backpressure, keep-alive, timeouts, errors) | ✔ against `FakeTcpTransport` | t1–t22 |
-| lwIP transport and Pico glue (`LwipRawTransport`, `LwipPicoCyw43Platform`) | — | t1 receive-callback timing (PR-2), t8 RST robustness, t9 slowloris, t11 256 KB download, t14 timeout precision, t22 every receive window held at once |
+| Generic lwIP transport (`LwipRawTransport`) over loopback lwIP, a fake platform and a raw-API client | ✔ `pico_http_lwip_raw_tests` | t1 receive-callback timing (PR-2), t8 RST robustness, t9 slowloris, t11 256 KB download, t14 timeout precision, t22 every receive window held at once |
+| Pico glue (`LwipPicoCyw43Platform`, `LwipPicoCyw43Transport`) | — | t1 receive-callback timing (PR-2), t8 RST robustness, t9 slowloris, t11 256 KB download, t14 timeout precision, t22 every receive window held at once |
 
 Device validation uses Pico 2 W. The [benchmark](../examples/bench/README.md)
 produces [baseline records](../examples/bench/baselines/); reference records

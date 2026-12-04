@@ -69,19 +69,74 @@ server.start(80);
 |---|---|
 | `pico_http::http` | `HttpService` (routing, incremental parsing, streaming responses, keep-alive, timeouts, statistics) and the `HTTPRequestView`/`HTTPResponse` message types |
 | `pico_http::tcp` | The host-safe `ITcpTransport` interface, connection IDs, slot table, timeout scheduler |
-| `pico_http::lwip_raw` | `LwipRawTransport`, the generic lwIP raw-API transport (firmware builds). Its sources name no Pico SDK header and take the lwIP lock, clocks, periodic scan and completion path from `ILwipPlatform`; the target itself exists only in Pico SDK builds, which supply lwIP and its port headers |
+| `pico_http::lwip_raw` | `LwipRawTransport`, the generic lwIP raw-API transport. Its sources name no Pico SDK header and take the lwIP lock, clocks, periodic scan and completion path from `ILwipPlatform`. It builds in firmware builds against the SDK's lwIP, and in a build without the SDK that names its lwIP in `PICO_HTTP_LWIP_TARGET`; host tests build it over a loopback lwIP |
 | `pico_http::lwip_pico_cyw43` | `LwipPicoCyw43Platform` (cyw43_arch, async context, critical section), `LwipPicoCyw43Transport` and `make_http_service()` from `pico_http/tcp/lwip_pico_cyw43/default_service.hpp` (firmware builds). `pico_http::core` links it in firmware builds |
 | `pico_http::config` | The sizing profile, boundary limits and slot count. Carries the profile selection as a usage requirement, so a consumer is compiled against the same layout it links |
 | `pico_http::util` | `TxRing`, the header-only transmit ring. `FixedString` and the byte accessors are pico-util's |
 | `pico_http::lwipopts_assertions` | What the generic lwIP transport requires of the application's `lwipopts.h`; the Pico glue asserts `NO_SYS == 1` itself. Assertions only; it defines no lwIP option |
 | `pico_http::lwipopts_fallback` | A reference configuration meeting them, to copy or to name in `PICO_LWIPOPTS_TARGET`. Outside the automatic link graph |
-| `pico_http::testing` | `FakeTcpTransport` and `ServiceHarness`: drive the HTTP layer from host tests (deliver bytes, ack sends, inject RSTs, advance time). Exported with the package from a host build; a firmware build exports `lwip_raw` and `lwip_pico_cyw43` instead |
+| `pico_http::testing` | `FakeTcpTransport` and `ServiceHarness`: drive the HTTP layer from host tests (deliver bytes, ack sends, inject RSTs, advance time). Exported with the package from a host build; a firmware build exports `lwip_raw` and `lwip_pico_cyw43` as well, and a host build that sets `PICO_HTTP_LWIP_TARGET` offers `lwip_raw` as a component (see Building without the Pico SDK) |
 | `pico_http::core` | Umbrella INTERFACE target linking the library targets above |
 
 Product dependency pins live in CMakeLists.txt: pico-util for the library, and
 pico-logging for the firmware examples only.
 The `infra` submodule supplies the pinned family and House build support.
 Source overrides are explicit; sibling checkouts are not discovered.
+
+## Building without the Pico SDK
+
+`pico_http::lwip_raw` needs lwIP and nothing from the Pico SDK. A firmware
+build always uses the SDK's lwIP. A build without the SDK takes its lwIP from
+`PICO_HTTP_LWIP_TARGET`, the target or targets that supply lwIP's core
+sources, the port's `arch/` headers (`cc.h`, `sys_arch.h`) and `lwipopts.h`.
+When `lwipopts.h` comes from another target, name that target in
+`PICO_LWIPOPTS_TARGET`. The variable is empty by default, which builds no
+`lwip_raw` outside the host tests; setting it in a firmware build fails the
+configure.
+
+```cmake
+add_library(app_lwip STATIC ${LWIP_SOURCES})  # lwIP core, port headers, lwipopts.h
+set(PICO_HTTP_LWIP_TARGET app_lwip)
+set(PICO_LWIPOPTS_TARGET "")  # app_lwip carries lwipopts.h
+FetchContent_MakeAvailable(pico_http)
+target_link_libraries(app PRIVATE pico_http::lwip_raw)
+```
+
+An installed package from such a build offers `lwip_raw` as a component, and
+only that component needs the consumer's lwIP. The consumer sets
+`PICO_HTTP_LWIP_TARGET` to its own lwIP targets, which must exist, before
+requesting the component; §3.2 of the
+[technical specification](docs/technical-specification.md) states what its
+lwIP configuration must match:
+
+```cmake
+set(PICO_HTTP_LWIP_TARGET app_lwip)
+find_package(pico_http CONFIG REQUIRED COMPONENTS lwip_raw)
+target_link_libraries(app PRIVATE pico_http::lwip_raw)
+```
+
+A consumer that does not request the component, such as one using only
+`pico_http::http`, needs no lwIP and leaves the variable unset. Requesting the
+component without the variable, with a name that is not a target, or from a
+package built without `lwip_raw`, leaves `pico_http_lwip_raw_FOUND` false. With
+`REQUIRED` the `find_package` error gives the reason, and with `COMPONENTS`
+alone a warning gives it; with `OPTIONAL_COMPONENTS` nothing is printed, so
+test the variable. A firmware
+package exports `lwip_raw` against the SDK's lwIP: the same
+`find_package(pico_http CONFIG REQUIRED COMPONENTS lwip_raw)` succeeds, and a
+firmware consumer needs no `PICO_HTTP_LWIP_TARGET`.
+
+The host tests build lwIP from `PICO_HTTP_HOST_LWIP_DIR` (default
+`/opt/pico-sdk/lib/lwip`, lwIP 2.2.1, the copy in the toolchain image) with a
+test-local `lwipopts.h`, and run `LwipRawTransport` over lwIP's loopback
+interface with a fake `ILwipPlatform`. With the tests on in a build without the
+SDK, the configure fails when that directory lacks `src/core/tcp.c` or the unix
+port's `arch/cc.h`: set the variable to an lwIP source tree or turn the tests
+off. A build that names `PICO_HTTP_LWIP_TARGET` runs no `lwip_raw` tests,
+because they need the test tree's lwIP configuration; the configure prints a
+status line saying so. A name in `PICO_HTTP_LWIP_TARGET` that is not a target
+fails the configure at the end of the top-level `CMakeLists.txt`. The device
+suite covers the Pico glue and the CYW43 path.
 
 ## Building and tests
 

@@ -65,6 +65,73 @@ if(PICO_HTTP_ENABLE_EXAMPLES AND PICO_HTTP_BUILD_FIRMWARE)
 endif()
 
 set(PICO_LWIPOPTS_TARGET "" CACHE STRING "Target carrying the application's lwipopts.h")
+
+# lwIP for pico_http::lwip_raw in a build without the Pico SDK. The names of
+# the targets that together supply lwIP's core sources, the port's arch/
+# headers and, unless PICO_LWIPOPTS_TARGET names it, lwipopts.h. Firmware
+# builds always use the Pico SDK's lwIP, so naming targets there is an error.
+set(PICO_HTTP_LWIP_TARGET "" CACHE STRING
+    "Target(s) supplying lwIP for pico_http::lwip_raw in a build without the Pico SDK")
+# The host tests build lwIP from this source tree.
+set(PICO_HTTP_HOST_LWIP_DIR "/opt/pico-sdk/lib/lwip" CACHE PATH
+    "lwIP source tree the host tests of pico_http::lwip_raw build")
+
+if(PICO_HTTP_BUILD_FIRMWARE AND PICO_HTTP_LWIP_TARGET)
+    message(FATAL_ERROR
+        "pico_http: PICO_HTTP_LWIP_TARGET is '${PICO_HTTP_LWIP_TARGET}', but "
+        "a firmware build always uses the Pico SDK's lwIP. Unset it, or "
+        "configure a build without the Pico SDK.")
+endif()
+
+# A name that is not a target would link as a plain library and fail late.
+# The caller may define its lwIP targets after this project is added, so the
+# check runs at the end of the top-level directory, when they exist.
+function(pico_http_check_lwip_targets)
+    foreach(pico_http_lwip_target IN LISTS ARGN)
+        if(NOT TARGET ${pico_http_lwip_target})
+            message(FATAL_ERROR
+                "pico_http: PICO_HTTP_LWIP_TARGET names "
+                "'${pico_http_lwip_target}', which is not a target. Create "
+                "it before the end of the top-level CMakeLists.txt.")
+        endif()
+    endforeach()
+endfunction()
+if(PICO_HTTP_LWIP_TARGET AND NOT PICO_HTTP_BUILD_FIRMWARE)
+    cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}"
+        CALL pico_http_check_lwip_targets ${PICO_HTTP_LWIP_TARGET})
+endif()
+
+# The host tests of lwip_raw build lwIP from PICO_HTTP_HOST_LWIP_DIR. A build
+# that names its own lwIP target runs no lwip_raw tests: they need the lwIP
+# configuration of the test tree.
+set(PICO_HTTP_HOST_LWIP_TEST OFF)
+if(PICO_HTTP_ENABLE_TESTS AND NOT PICO_HTTP_BUILD_FIRMWARE
+   AND PICO_HTTP_LWIP_TARGET)
+    message(STATUS
+        "pico_http: the lwip_raw host tests are skipped because "
+        "PICO_HTTP_LWIP_TARGET names this build's lwIP; they need the lwIP "
+        "configuration of tests/lwip_raw.")
+elseif(PICO_HTTP_ENABLE_TESTS AND NOT PICO_HTTP_BUILD_FIRMWARE)
+    foreach(pico_http_lwip_file IN ITEMS
+            src/core/tcp.c contrib/ports/unix/port/include/arch/cc.h)
+        if(NOT EXISTS "${PICO_HTTP_HOST_LWIP_DIR}/${pico_http_lwip_file}")
+            message(FATAL_ERROR
+                "pico_http: the host tests of lwip_raw need lwIP, but "
+                "${PICO_HTTP_HOST_LWIP_DIR}/${pico_http_lwip_file} does not "
+                "exist. Set PICO_HTTP_HOST_LWIP_DIR to an lwIP source tree "
+                "or turn the tests off.")
+        endif()
+    endforeach()
+    set(PICO_HTTP_HOST_LWIP_TEST ON)
+endif()
+
+# lwip_raw is built when lwIP is available to it: firmware (SDK lwIP), a
+# consumer-named target, or the host test build.
+set(PICO_HTTP_BUILD_LWIP_RAW OFF)
+if(PICO_HTTP_BUILD_FIRMWARE OR PICO_HTTP_LWIP_TARGET
+   OR PICO_HTTP_HOST_LWIP_TEST)
+    set(PICO_HTTP_BUILD_LWIP_RAW ON)
+endif()
 set(PICO_HTTP_WIFI_SSID "" CACHE STRING "Wi-Fi SSID the example firmware should join")
 set(PICO_HTTP_WIFI_PASSWORD "" CACHE STRING "Wi-Fi password (WPA2-PSK)")
 
@@ -112,8 +179,9 @@ if(PICO_HTTP_ENABLE_INSTALL)
         list(APPEND PICO_HTTP_EXPORT_TARGETS pico_http_device_lwipopts)
     endif()
 
-    # Only targets built in this configuration are exported: firmware lwIP or
-    # host test support.
+    # Only targets built in this configuration are exported. Firmware exports
+    # lwip_raw against the SDK's lwIP. A build without the SDK exports it as
+    # the separate lwip_raw component, below.
     if(PICO_HTTP_BUILD_FIRMWARE)
         list(APPEND PICO_HTTP_EXPORT_TARGETS
             pico_http_lwip_raw
@@ -122,9 +190,97 @@ if(PICO_HTTP_ENABLE_INSTALL)
         list(APPEND PICO_HTTP_EXPORT_TARGETS pico_http_testing)
     endif()
 
+    # The helper below installs one export set under this package name, and
+    # the lwip_raw component export is installed beside it.
+    set(PICO_HTTP_PACKAGE pico_http)
     pico_family_sdk_config_snippet(PICO_HTTP_SDK_CONFIG TARGETS ${PICO_HTTP_EXPORT_TARGETS})
+    if(PICO_HTTP_BUILD_FIRMWARE)
+        # The target is exported above against the SDK's lwIP, so the package
+        # answers the component without a consumer-supplied lwIP.
+        file(APPEND "${PICO_HTTP_SDK_CONFIG}" [=[
+
+# Component lwip_raw: exported above against the SDK's lwIP.
+set(pico_http_lwip_raw_FOUND TRUE)
+]=])
+    else()
+        include(GNUInstallDirs)
+        if(PICO_HTTP_LWIP_TARGET)
+            # house_cxx_install_package installs a single export set and has
+            # no component support, so this export is written here, to the
+            # directory the helper installs the package's other files to. The
+            # host build of lwip_raw links the lwIP of this build, which a
+            # package cannot carry, so the component has its own export file
+            # that a consumer includes only when it requests lwip_raw and
+            # supplies lwIP.
+            set_target_properties(pico_http_lwip_raw PROPERTIES
+                EXPORT_NAME lwip_raw)
+            export(TARGETS pico_http_lwip_raw
+                NAMESPACE pico_http::
+                FILE ${CMAKE_CURRENT_BINARY_DIR}/pico_http_lwip_rawTargets.cmake)
+            install(TARGETS pico_http_lwip_raw
+                EXPORT pico_http_lwip_rawTargets
+                FILE_SET HEADERS DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+            install(EXPORT pico_http_lwip_rawTargets
+                NAMESPACE pico_http::
+                DESTINATION
+                    ${CMAKE_INSTALL_LIBDIR}/cmake/${PICO_HTTP_PACKAGE})
+            file(APPEND "${PICO_HTTP_SDK_CONFIG}" [=[
+
+# Component lwip_raw: the consumer supplies lwIP.
+list(FIND pico_http_FIND_COMPONENTS lwip_raw pico_http_lwip_raw_index)
+if(NOT pico_http_lwip_raw_index EQUAL -1)
+    set(pico_http_lwip_raw_reason "")
+    if(NOT PICO_HTTP_LWIP_TARGET)
+        string(CONCAT pico_http_lwip_raw_reason
+            "the lwip_raw component takes lwIP from the consumer: set "
+            "PICO_HTTP_LWIP_TARGET to the target(s) supplying lwIP's core "
+            "sources, the port's arch/ headers and lwipopts.h before "
+            "find_package(pico_http).")
+    endif()
+    foreach(pico_http_lwip_target IN LISTS PICO_HTTP_LWIP_TARGET)
+        if(NOT TARGET ${pico_http_lwip_target})
+            set(pico_http_lwip_raw_reason
+                "PICO_HTTP_LWIP_TARGET names '${pico_http_lwip_target}', which is not a target.")
+        endif()
+    endforeach()
+    if(pico_http_lwip_raw_reason)
+        set(pico_http_lwip_raw_FOUND FALSE)
+        if(pico_http_FIND_REQUIRED_lwip_raw)
+            string(CONCAT pico_http_NOT_FOUND_MESSAGE
+                "component lwip_raw: ${pico_http_lwip_raw_reason}")
+        endif()
+    else()
+        include("${CMAKE_CURRENT_LIST_DIR}/pico_http_lwip_rawTargets.cmake")
+        set_property(TARGET pico_http::lwip_raw APPEND PROPERTY
+            INTERFACE_LINK_LIBRARIES ${PICO_HTTP_LWIP_TARGET})
+        set(pico_http_lwip_raw_FOUND TRUE)
+    endif()
+    unset(pico_http_lwip_raw_reason)
+    unset(pico_http_lwip_target)
+endif()
+unset(pico_http_lwip_raw_index)
+]=])
+        else()
+            file(APPEND "${PICO_HTTP_SDK_CONFIG}" [=[
+
+# Component lwip_raw: this package was built without it.
+list(FIND pico_http_FIND_COMPONENTS lwip_raw pico_http_lwip_raw_index)
+if(NOT pico_http_lwip_raw_index EQUAL -1)
+    set(pico_http_lwip_raw_FOUND FALSE)
+    if(pico_http_FIND_REQUIRED_lwip_raw)
+        string(CONCAT pico_http_NOT_FOUND_MESSAGE
+            "component lwip_raw: this pico_http package was built without "
+            "lwip_raw. Build it with PICO_HTTP_LWIP_TARGET naming the "
+            "target(s) supplying lwIP.")
+    endif()
+endif()
+unset(pico_http_lwip_raw_index)
+]=])
+        endif()
+    endif()
+
     house_cxx_install_package(
-        PACKAGE pico_http VERSION ${PROJECT_VERSION}
+        PACKAGE ${PICO_HTTP_PACKAGE} VERSION ${PROJECT_VERSION}
         CONFIG_SNIPPET "${PICO_HTTP_SDK_CONFIG}"
         NAMESPACE pico_http
         TARGETS ${PICO_HTTP_EXPORT_TARGETS}
