@@ -14,13 +14,14 @@
 /// \file lwipopts_assertions.hpp
 /// Assertions for application-owned lwIP options (AR-10). This header must
 /// not define options.
-/// lwip_tcp_transport.cpp includes it. A second inclusion is redundant.
+/// These hold for any platform running LwipRawTransport. lwip_raw_transport.cpp
+/// includes it; a second inclusion is redundant. Options tied to one
+/// platform's glue are asserted by that platform (for the Pico,
+/// lwip_pico_cyw43_platform.cpp).
 
 // Named constants avoid identical-literal comparisons after macro expansion.
 namespace pico_http::lwipopts {
 
-/// lwIP's NO_SYS, as a constant.
-inline constexpr int NO_SYS_VALUE = NO_SYS;
 /// lwIP's LWIP_TCP, as a constant.
 inline constexpr int LWIP_TCP_VALUE = LWIP_TCP;
 /// lwIP's LWIP_RAW, as a constant.
@@ -51,10 +52,6 @@ inline constexpr std::size_t TCP_WND_VALUE = TCP_WND;
 
 }  // namespace pico_http::lwipopts
 
-// The raw adapter runs in the SDK async context without an OS thread.
-static_assert(pico_http::lwipopts::NO_SYS_VALUE == 1,
-              "pico-http requires NO_SYS=1: the transport is the lwIP raw API "
-              "driven from the SDK async context");
 static_assert(pico_http::lwipopts::LWIP_TCP_VALUE == 1,
               "pico-http is an HTTP server over TCP");
 static_assert(pico_http::lwipopts::LWIP_RAW_VALUE == 1,

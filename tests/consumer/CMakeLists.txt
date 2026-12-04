@@ -35,7 +35,9 @@ target_compile_features(consumer_smoke PRIVATE cxx_std_20)
 
 if(PICO_SDK_PATH)
     target_include_directories(consumer_smoke PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(consumer_smoke PRIVATE pico_http::tcp_lwip)
+    target_link_libraries(consumer_smoke PRIVATE
+        pico_http::lwip_raw
+        pico_http::lwip_pico_cyw43)
 else()
     target_link_libraries(consumer_smoke PRIVATE pico_http::testing)
 endif()

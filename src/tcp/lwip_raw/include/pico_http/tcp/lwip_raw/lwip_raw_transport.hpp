@@ -2,14 +2,13 @@
 #pragma once
 
 #include <lwip/err.h>
-#include <pico/async_context.h>
-#include <pico/critical_section.h>
 
 #include <cstddef>
 #include <cstdint>
 #include <span>
 
 #include "pico_http/config/sizing.hpp"
+#include "pico_http/tcp/lwip_raw/lwip_platform.hpp"
 #include "pico_http/tcp/tcp_transport.hpp"
 #include "pico_http/tcp/transport_base.hpp"
 #include "pico_http/util/tx_ring.hpp"
@@ -22,15 +21,16 @@ struct tcp_pcb;
 // NOLINTNEXTLINE(readability-identifier-naming)
 struct pbuf;
 
-/// \file lwip_tcp_transport.hpp
-/// Firmware raw-TCP adapter with fixed slots (AR-1).
+/// \file lwip_raw_transport.hpp
+/// Raw-TCP transport over the lwIP callback API with fixed slots (AR-1). It
+/// reaches the platform only through ILwipPlatform.
 /// Each callback argument names its slot, including tcp_err after the PCB is
 /// freed. Sends retain ring bytes until ACK; consume() returns receive credit
 /// (AR-2, AR-5, AR-6).
 
 namespace pico_http {
 
-class LwipTcpTransport;
+class LwipRawTransport;
 
 namespace detail {
 
@@ -40,7 +40,7 @@ struct LwipSlot {
     /// The lwIP protocol control block, or nullptr when the slot is free.
     tcp_pcb* pcb = nullptr;
     /// The transport owning this slot, so a raw lwIP callback can reach it.
-    LwipTcpTransport* owner = nullptr;
+    LwipRawTransport* owner = nullptr;
     /// The slot's physical position in the table.
     std::uint8_t index = 0;
     /// Whether a close is waiting for the outbound data to drain.
@@ -52,10 +52,11 @@ struct LwipSlot {
 
 }  // namespace detail
 
-/// Firmware transport over raw lwIP and the cyw43 async context.
-class LwipTcpTransport
-    : public tcp::TransportBase<detail::LwipSlot,
-                                ::pico_http::MAX_CONNECTIONS> {
+/// Transport over raw lwIP. The platform supplies the stack lock, the clocks,
+/// the periodic scan and the completion path, and must outlive the transport.
+class LwipRawTransport
+    : public tcp::TransportBase<detail::LwipSlot, ::pico_http::MAX_CONNECTIONS>,
+      private ILwipPlatformEvents {
    public:
     /// Per-connection state this transport keeps.
     using Slot = detail::LwipSlot;
@@ -102,13 +103,15 @@ class LwipTcpTransport
     /// async context, as receive_stats().
     static void reset_receive_stats() noexcept;
 
-    LwipTcpTransport();
-    ~LwipTcpTransport() override;
+    /// A transport using `platform` for every service it needs. The platform
+    /// must outlive the transport.
+    explicit LwipRawTransport(ILwipPlatform& platform);
+    ~LwipRawTransport() override;
 
-    LwipTcpTransport(const LwipTcpTransport&) = delete;
-    LwipTcpTransport& operator=(const LwipTcpTransport&) = delete;
-    LwipTcpTransport(LwipTcpTransport&&) = delete;
-    LwipTcpTransport& operator=(LwipTcpTransport&&) = delete;
+    LwipRawTransport(const LwipRawTransport&) = delete;
+    LwipRawTransport& operator=(const LwipRawTransport&) = delete;
+    LwipRawTransport(LwipRawTransport&&) = delete;
+    LwipRawTransport& operator=(LwipRawTransport&&) = delete;
 
     bool listen(std::uint16_t port) override;
     void close_server() override;
@@ -122,15 +125,17 @@ class LwipTcpTransport
     // The HTTP layer arms idle deadlines through arm_timeout(); the idle hint
     // needs no override (TR-3).
 
-    /// Signals the async worker from any context, including an ISR (AR-9;
-    /// async_context.h).
+    /// Signals the platform's completion path from any context, including an
+    /// ISR (AR-9).
     void signal_completion() override;
     void lock_completions() override;
     void unlock_completions() override;
 
    protected:
     // --- TransportBase hooks ------------------------------------------------
-    [[nodiscard]] std::uint32_t clock_ms() const override { return now_ms(); }
+    [[nodiscard]] std::uint32_t clock_ms() const override {
+        return platform_.now_ms();
+    }
 
     [[nodiscard]] bool slot_drained(const Slot& slot) const override {
         return slot.tx.empty();
@@ -149,28 +154,20 @@ class LwipTcpTransport
     static err_t poll_callback(void* arg, tcp_pcb* pcb);
     static void error_callback(void* arg, err_t err);
 
+    // ILwipPlatformEvents. Both run on the platform's lwIP-safe context.
+    void run_timeout_scan() override;
+    void run_completions() override;
+
     static constexpr std::uint32_t TIMEOUT_SCAN_INTERVAL_MS = 100;
 
     static void flush_tx(Slot& slot);
-    void scan_timeouts();
-    static void timeout_worker_entry(async_context_t* context,
-                                     async_at_time_worker_t* worker);
-    static void completion_worker_entry(async_context_t* context,
-                                        async_when_pending_worker_t* worker);
-    static std::uint32_t now_ms();
 
     // Only a self-abort inside the active PCB callback is latched so
     // consume_abort() returns ERR_ABRT. An external abort leaves no pointer
     // that could alias a reused PCB.
     err_t consume_abort(tcp_pcb* pcb) noexcept;
 
-    async_at_time_worker_t timeout_worker_{};
-    // signal_completion() can mark this worker pending from another core or
-    // ISR. The worker sends on the async context (AR-9).
-    async_when_pending_worker_t completion_worker_{};
-    // An IRQ-disabling spin lock guards HTTP completion records across both
-    // cores for the entire object lifetime (AR-3).
-    critical_section_t completion_lock_{};
+    ILwipPlatform& platform_;
     tcp_pcb* server_pcb_ = nullptr;
     tcp_pcb* aborted_pcb_ = nullptr;
     // The active callback PCB, or nullptr outside callbacks. Self-abort must

@@ -4,7 +4,6 @@ add_library(pico_http_http STATIC
 add_library(pico_http::http ALIAS pico_http_http)
 
 set(PICO_HTTP_PUBLIC_HEADERS
-    include/pico_http/http/default_service.hpp
     include/pico_http/http/detail/body_source.hpp
     include/pico_http/http/detail/default_handlers.hpp
     include/pico_http/http/http_parser.hpp
@@ -50,20 +49,6 @@ target_link_libraries(pico_http_http PRIVATE
 )
 
 if(PICO_HTTP_BUILD_FIRMWARE)
-    # Only firmware defines the factory that constructs LwipTcpTransport.
-    target_sources(pico_http_http PRIVATE
-        default_service.cpp
-    )
-    # Apply -Werror per owned source so SDK sources keep their diagnostics.
-    house_cxx_werror_sources(http_service.cpp default_service.cpp)
-    target_link_libraries(pico_http_http PUBLIC
-        pico_http::tcp_lwip
-    )
-    # The family helper makes SDK links exportable; a private direct link
-    # would still expose unexported targets through LINK_ONLY.
-    pico_family_sdk_link_libraries(pico_http_http
-        PRIVATE
-            pico_stdlib
-            pico_cyw43_arch_lwip_threadsafe_background
-    )
+    # Apply -Werror per owned source so vendor sources keep their diagnostics.
+    house_cxx_werror_sources(http_service.cpp)
 endif()

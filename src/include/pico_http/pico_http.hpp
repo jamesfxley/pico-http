@@ -2,12 +2,12 @@
 #pragma once
 
 /// \file pico_http.hpp
-/// Host-safe umbrella header. The lwIP transport and factory definition
-/// require firmware.
+/// Host-safe umbrella header. It includes no platform transport; a firmware
+/// consumer includes pico_http/tcp/lwip_pico_cyw43/default_service.hpp for the
+/// factory.
 
 // The umbrella re-exports every module.
 // IWYU pragma: begin_exports
-#include "pico_http/http/default_service.hpp"
 #include "pico_http/http/headers.hpp"
 #include "pico_http/http/http_service.hpp"
 #include "pico_http/http/message.hpp"

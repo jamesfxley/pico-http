@@ -5,13 +5,17 @@ transports. [Architecture](architecture.md) explains the implementation.
 
 ## Setting up
 
-The firmware factory constructs the lwIP transport. The application
+The firmware factory, declared in
+`pico_http/tcp/lwip_pico_cyw43/default_service.hpp` and linked through
+`pico_http::lwip_pico_cyw43`, constructs the lwIP transport over the Pico cyw43
+glue. `pico_http::core` links it in firmware builds. The application
 initialises CYW43 with `cyw43_arch_init()` and joins a network before
 `start()`. The [quick start](../README.md#quick-start) covers build inputs.
 
 <!-- example: setting_up -->
 ```cpp
 #include <pico_http/pico_http.hpp>
+#include <pico_http/tcp/lwip_pico_cyw43/default_service.hpp>
 
 auto server = pico_http::make_http_service();
 const bool routed = server->add_route(
@@ -251,6 +255,16 @@ reference for all of these patterns.
 ### A custom transport
 
 A custom `ITcpTransport` lets the HTTP layer use another network stack.
+
+For another platform running lwIP's raw API, implement `ILwipPlatform`
+(`pico_http/tcp/lwip_raw/lwip_platform.hpp`) and give it to `LwipRawTransport`:
+the interface supplies the lwIP lock, a millisecond and a microsecond clock, the
+periodic timeout scan, the completion signal and the completion lock.
+`LwipPicoCyw43Platform` in `src/tcp/lwip_pico_cyw43/` is the reference
+implementation. The `pico_http::lwip_raw` target exists only in Pico SDK
+builds, because the SDK supplies lwIP and its port headers; another platform
+compiles `src/tcp/lwip_raw/` against its own lwIP and port headers. A stack
+other than lwIP needs the custom `ITcpTransport` below.
 
 `TransportBase` provides generation-tagged slots (AR-4), deadlines (AR-7),
 drain-close (TR-5) and deferred disconnect notification. Derive with a slot

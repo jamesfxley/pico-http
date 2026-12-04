@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: MIT
-#include "pico_http/tcp/lwip_tcp_transport.hpp"
+#include "pico_http/tcp/lwip_raw/lwip_raw_transport.hpp"
 
-#include <hardware/timer.h>
 #include <lwip/err.h>
 #include <lwip/ip_addr.h>
 #include <lwip/opt.h>
 #include <lwip/pbuf.h>
 #include <lwip/tcp.h>
-#include <pico/async_context.h>
-#include <pico/critical_section.h>
-#include <pico/cyw43_arch.h>
-#include <pico/time.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -19,13 +14,14 @@
 
 #include "lwipopts.h"
 #include "pico_http/config/sizing.hpp"
+#include "pico_http/tcp/lwip_raw/lwip_platform.hpp"
 #include "pico_http/tcp/tcp_transport.hpp"
 
 // This translation unit checks the application's lwIP configuration (AR-10).
 #include "pico_http/lwipopts_assertions.hpp"  // IWYU pragma: keep
 
-/// \file lwip_tcp_transport.cpp
-/// Firmware raw-TCP adapter. The header documents callback and buffer
+/// \file lwip_raw_transport.cpp
+/// Raw-TCP transport over lwIP. The header documents callback and buffer
 /// lifetimes.
 
 namespace pico_http {
@@ -81,14 +77,14 @@ void record_lock_hold(std::uint32_t held_us) {
 // context (PR-2).
 constexpr std::uint32_t RECEIVE_BUDGET_US = 1000;  // spec PR-2 internal share
 
-LwipTcpTransport::ReceiveStats& receive_sample() noexcept {
-    static LwipTcpTransport::ReceiveStats sample{};
+LwipRawTransport::ReceiveStats& receive_sample() noexcept {
+    static LwipRawTransport::ReceiveStats sample{};
     return sample;
 }
 
 void record_receive(std::uint32_t processing_us,
                     std::uint32_t total_us) noexcept {
-    LwipTcpTransport::ReceiveStats& sample = receive_sample();
+    LwipRawTransport::ReceiveStats& sample = receive_sample();
     ++sample.samples;
     if (processing_us <= RECEIVE_BUDGET_US) {
         ++sample.within_1ms;
@@ -103,22 +99,24 @@ void record_receive(std::uint32_t processing_us,
 class LwipLock {
    public:
 #ifndef NDEBUG
-    LwipLock() {
-        cyw43_arch_lwip_begin();
+    explicit LwipLock(ILwipPlatform& platform) : platform_(platform) {
+        platform_.lock_stack();
         // cppcoreguidelines-prefer-member-initializer: timing follows locking.
         // NOLINTNEXTLINE(cppcoreguidelines-prefer-member-initializer)
-        start_us_ = time_us_32();
+        start_us_ = platform_.now_us();
     }
 
     ~LwipLock() {
-        const std::uint32_t held_us = time_us_32() - start_us_;
-        cyw43_arch_lwip_end();
+        const std::uint32_t held_us = platform_.now_us() - start_us_;
+        platform_.unlock_stack();
         record_lock_hold(held_us);
     }
 #else
-    LwipLock() { cyw43_arch_lwip_begin(); }
+    explicit LwipLock(ILwipPlatform& platform) : platform_(platform) {
+        platform_.lock_stack();
+    }
 
-    ~LwipLock() { cyw43_arch_lwip_end(); }
+    ~LwipLock() { platform_.unlock_stack(); }
 #endif
 
     LwipLock(const LwipLock&) = delete;
@@ -126,8 +124,9 @@ class LwipLock {
     LwipLock(LwipLock&&) = delete;
     LwipLock& operator=(LwipLock&&) = delete;
 
-#ifndef NDEBUG
    private:
+    ILwipPlatform& platform_;
+#ifndef NDEBUG
     std::uint32_t start_us_ = 0;
 #endif
 };
@@ -155,7 +154,7 @@ class PcbScope {
 
 }  // namespace
 
-LwipTcpTransport::LockHoldStats LwipTcpTransport::lock_hold_stats() noexcept {
+LwipRawTransport::LockHoldStats LwipRawTransport::lock_hold_stats() noexcept {
 #ifndef NDEBUG
     return {.samples = g_lock_hold.samples,
             .within_500us = g_lock_hold.within_budget,
@@ -166,38 +165,28 @@ LwipTcpTransport::LockHoldStats LwipTcpTransport::lock_hold_stats() noexcept {
 #endif
 }
 
-void LwipTcpTransport::reset_lock_hold_stats() noexcept {
+void LwipRawTransport::reset_lock_hold_stats() noexcept {
 #ifndef NDEBUG
     g_lock_hold = LockHoldSampler{};
 #endif
 }
 
-LwipTcpTransport::ReceiveStats LwipTcpTransport::receive_stats() noexcept {
+LwipRawTransport::ReceiveStats LwipRawTransport::receive_stats() noexcept {
     return receive_sample();
 }
 
-void LwipTcpTransport::reset_receive_stats() noexcept {
+void LwipRawTransport::reset_receive_stats() noexcept {
     receive_sample() = ReceiveStats{};
 }
 
-// The completion lock outlives close_server() and exists even if listen()
-// failed.
-LwipTcpTransport::LwipTcpTransport() {
-    critical_section_init(&completion_lock_);
-}
+LwipRawTransport::LwipRawTransport(ILwipPlatform& platform)
+    : platform_(platform) {}
 
-// The qualified call names LwipTcpTransport::close_server().
+// The qualified call names LwipRawTransport::close_server().
 // It cannot dispatch to a derived close_server() during destruction.
-LwipTcpTransport::~LwipTcpTransport() {
-    LwipTcpTransport::close_server();
-    critical_section_deinit(&completion_lock_);
-}
+LwipRawTransport::~LwipRawTransport() { LwipRawTransport::close_server(); }
 
-std::uint32_t LwipTcpTransport::now_ms() {
-    return to_ms_since_boot(get_absolute_time());
-}
-
-err_t LwipTcpTransport::consume_abort(tcp_pcb* pcb) noexcept {
+err_t LwipRawTransport::consume_abort(tcp_pcb* pcb) noexcept {
     if (aborted_pcb_ != nullptr && aborted_pcb_ == pcb) {
         aborted_pcb_ = nullptr;
         return ERR_ABRT;  // lwIP contract: report the in-callback abort
@@ -207,8 +196,8 @@ err_t LwipTcpTransport::consume_abort(tcp_pcb* pcb) noexcept {
     return ERR_OK;
 }
 
-bool LwipTcpTransport::listen(std::uint16_t port) {
-    const LwipLock lock;
+bool LwipRawTransport::listen(std::uint16_t port) {
+    const LwipLock lock(platform_);
     tcp_pcb* pcb = tcp_new_ip_type(IPADDR_TYPE_ANY);
     if (pcb == nullptr) {
         return false;
@@ -227,48 +216,36 @@ bool LwipTcpTransport::listen(std::uint16_t port) {
     tcp_arg(server_pcb_, this);
     tcp_accept(server_pcb_, accept_callback);
 
-    // Scan deadlines on the async context every 100 ms (TR-1..TR-5).
-    timeout_worker_.do_work = timeout_worker_entry;
-    timeout_worker_.user_data = this;
-    async_context_add_at_time_worker_in_ms(
-        cyw43_arch_async_context(), &timeout_worker_, TIMEOUT_SCAN_INTERVAL_MS);
-
-    // Pending work runs on the next async-context turn without waiting for
-    // the timed scan (AR-9).
-    completion_worker_.do_work = completion_worker_entry;
-    completion_worker_.user_data = this;
-    async_context_add_when_pending_worker(cyw43_arch_async_context(),
-                                          &completion_worker_);
+    // Scan deadlines every 100 ms and run completions on the next turn of
+    // the platform's lwIP-safe context (TR-1..TR-5, AR-9).
+    platform_.start_scheduling(*this, TIMEOUT_SCAN_INTERVAL_MS);
     return true;
 }
 
-void LwipTcpTransport::close_server() {
-    const LwipLock lock;
+void LwipRawTransport::close_server() {
+    const LwipLock lock(platform_);
     close_all_clients();
     if (server_pcb_ != nullptr) {
         tcp_arg(server_pcb_, nullptr);
         tcp_accept(server_pcb_, nullptr);
         tcp_close(server_pcb_);
         server_pcb_ = nullptr;
-        async_context_remove_at_time_worker(cyw43_arch_async_context(),
-                                            &timeout_worker_);
-        async_context_remove_when_pending_worker(cyw43_arch_async_context(),
-                                                 &completion_worker_);
+        platform_.stop_scheduling();
     }
 }
 
-void LwipTcpTransport::close_client(ConnectionId client) {
-    const LwipLock lock;
+void LwipRawTransport::close_client(ConnectionId client) {
+    const LwipLock lock(platform_);
     close_client_impl(client);
 }
 
-std::size_t LwipTcpTransport::send(ConnectionId client,
+std::size_t LwipRawTransport::send(ConnectionId client,
                                    std::span<const std::uint8_t> data) {
     if (timing_receive_ && !receive_sent_) {
-        first_send_us_ = time_us_32();  // PR-2: processing ends here
+        first_send_us_ = platform_.now_us();  // PR-2: processing ends here
         receive_sent_ = true;
     }
-    const LwipLock lock;
+    const LwipLock lock(platform_);
     Slot* slot = clients_.get(client);
     if (slot == nullptr || slot->close_pending || slot->pcb == nullptr) {
         return 0;
@@ -278,8 +255,8 @@ std::size_t LwipTcpTransport::send(ConnectionId client,
     return accepted;
 }
 
-std::size_t LwipTcpTransport::send_credit(ConnectionId client) const {
-    const LwipLock lock;
+std::size_t LwipRawTransport::send_credit(ConnectionId client) const {
+    const LwipLock lock(platform_);
     const Slot* slot = clients_.get(client);
     if (slot == nullptr || slot->close_pending || slot->pcb == nullptr) {
         return 0;  // no capacity: a closed/invalid connection accepts nothing
@@ -287,8 +264,8 @@ std::size_t LwipTcpTransport::send_credit(ConnectionId client) const {
     return slot->tx.free_space();
 }
 
-void LwipTcpTransport::consume(ConnectionId client, std::size_t bytes) {
-    const LwipLock lock;
+void LwipRawTransport::consume(ConnectionId client, std::size_t bytes) {
+    const LwipLock lock(platform_);
     Slot* slot = clients_.get(client);
     if (slot == nullptr || slot->pcb == nullptr) {
         return;
@@ -299,39 +276,18 @@ void LwipTcpTransport::consume(ConnectionId client, std::size_t bytes) {
                static_cast<std::uint16_t>(std::min(bytes, MAX_RECVED_CHUNK)));
 }
 
-void LwipTcpTransport::scan_timeouts() { fire_expired_timeouts(); }
+void LwipRawTransport::run_timeout_scan() { fire_expired_timeouts(); }
 
-void LwipTcpTransport::timeout_worker_entry(async_context_t* context,
-                                            async_at_time_worker_t* worker) {
-    auto* self = static_cast<LwipTcpTransport*>(worker->user_data);
-    self->scan_timeouts();
-    // Reschedule: a self-renewing periodic scan on the lwIP-safe context.
-    async_context_add_at_time_worker_in_ms(context, worker,
-                                           TIMEOUT_SCAN_INTERVAL_MS);
-}
+// On the platform's context, so the sends this leads to are lwIP-legal (AR-3).
+void LwipRawTransport::run_completions() { notify_poll(); }
 
-void LwipTcpTransport::completion_worker_entry(
-    async_context_t* /*context*/, async_when_pending_worker_t* worker) {
-    auto* self = static_cast<LwipTcpTransport*>(worker->user_data);
-    // On the async context, so the sends this leads to are lwIP-legal (AR-3).
-    // Not self-rescheduling: the worker runs when respond() rings it.
-    self->notify_poll();
-}
+void LwipRawTransport::signal_completion() { platform_.signal_completion(); }
 
-void LwipTcpTransport::signal_completion() {
-    async_context_set_work_pending(cyw43_arch_async_context(),
-                                   &completion_worker_);
-}
+void LwipRawTransport::lock_completions() { platform_.lock_completions(); }
 
-void LwipTcpTransport::lock_completions() {
-    critical_section_enter_blocking(&completion_lock_);
-}
+void LwipRawTransport::unlock_completions() { platform_.unlock_completions(); }
 
-void LwipTcpTransport::unlock_completions() {
-    critical_section_exit(&completion_lock_);
-}
-
-void LwipTcpTransport::flush_tx(Slot& slot) {
+void LwipRawTransport::flush_tx(Slot& slot) {
     tcp_pcb* pcb = slot.pcb;
     if (pcb == nullptr) {
         return;
@@ -361,7 +317,7 @@ void LwipTcpTransport::flush_tx(Slot& slot) {
 
 // The base disarms before this call and releases the slot afterwards. The
 // error path has already cleared a freed PCB.
-void LwipTcpTransport::release_slot_resources(ConnectionId /*client*/,
+void LwipRawTransport::release_slot_resources(ConnectionId /*client*/,
                                               Slot& slot,
                                               DisconnectReason /*reason*/) {
     tcp_pcb* pcb = slot.pcb;
@@ -388,9 +344,9 @@ void LwipTcpTransport::release_slot_resources(ConnectionId /*client*/,
     slot.close_pending = false;
 }
 
-err_t LwipTcpTransport::accept_callback(void* arg, tcp_pcb* new_pcb,
+err_t LwipRawTransport::accept_callback(void* arg, tcp_pcb* new_pcb,
                                         err_t err) {
-    auto* self = static_cast<LwipTcpTransport*>(arg);
+    auto* self = static_cast<LwipRawTransport*>(arg);
     if (err != ERR_OK || new_pcb == nullptr) {
         return ERR_VAL;
     }
@@ -426,7 +382,7 @@ err_t LwipTcpTransport::accept_callback(void* arg, tcp_pcb* new_pcb,
     return ERR_OK;
 }
 
-err_t LwipTcpTransport::recv_callback(void* arg, tcp_pcb* pcb, pbuf* head,
+err_t LwipRawTransport::recv_callback(void* arg, tcp_pcb* pcb, pbuf* head,
                                       err_t err) {
     auto* slot = static_cast<Slot*>(arg);
     if (slot == nullptr) {
@@ -437,7 +393,7 @@ err_t LwipTcpTransport::recv_callback(void* arg, tcp_pcb* pcb, pbuf* head,
         }
         return ERR_OK;
     }
-    LwipTcpTransport* self = slot->owner;
+    LwipRawTransport* self = slot->owner;
     const PcbScope pcb_scope(self->callback_pcb_, pcb);
     const CallbackScope scope(*self);
     if (head == nullptr) {
@@ -450,7 +406,7 @@ err_t LwipTcpTransport::recv_callback(void* arg, tcp_pcb* pcb, pbuf* head,
         return err;
     }
     const ConnectionId id = self->clients_.id_at(slot->index);
-    const std::uint32_t start_us = time_us_32();
+    const std::uint32_t start_us = self->platform_.now_us();
     self->timing_receive_ = true;
     self->receive_sent_ = false;
     for (pbuf* chunk = head; chunk != nullptr; chunk = chunk->next) {
@@ -464,7 +420,7 @@ err_t LwipTcpTransport::recv_callback(void* arg, tcp_pcb* pcb, pbuf* head,
         self->notify_receive(id, seg);
     }
     // Processing ends at first send; total ends at callback return (PR-2).
-    const std::uint32_t end_us = time_us_32();
+    const std::uint32_t end_us = self->platform_.now_us();
     self->timing_receive_ = false;
     record_receive(
         (self->receive_sent_ ? self->first_send_us_ : end_us) - start_us,
@@ -475,13 +431,13 @@ err_t LwipTcpTransport::recv_callback(void* arg, tcp_pcb* pcb, pbuf* head,
     return self->consume_abort(pcb);
 }
 
-err_t LwipTcpTransport::sent_callback(void* arg, tcp_pcb* pcb,
+err_t LwipRawTransport::sent_callback(void* arg, tcp_pcb* pcb,
                                       std::uint16_t len) {
     auto* slot = static_cast<Slot*>(arg);
     if (slot == nullptr) {
         return ERR_OK;  // no slot: see the note in recv_callback
     }
-    LwipTcpTransport* self = slot->owner;
+    LwipRawTransport* self = slot->owner;
     const PcbScope pcb_scope(self->callback_pcb_, pcb);
     const CallbackScope scope(*self);
     const ConnectionId id = self->clients_.id_at(slot->index);
@@ -489,38 +445,38 @@ err_t LwipTcpTransport::sent_callback(void* arg, tcp_pcb* pcb,
     self->notify_writable(id, len);
     Slot* live = self->clients_.get(id);
     if (live != nullptr) {
-        pico_http::LwipTcpTransport::flush_tx(*live);
+        pico_http::LwipRawTransport::flush_tx(*live);
         self->finish_close_if_drained(id, *live);
     }
     return self->consume_abort(pcb);
 }
 
-err_t LwipTcpTransport::poll_callback(void* arg, tcp_pcb* pcb) {
+err_t LwipRawTransport::poll_callback(void* arg, tcp_pcb* pcb) {
     // Polling advances TX and drained close. The periodic worker enforces
     // deadlines (TR-1..5).
     auto* slot = static_cast<Slot*>(arg);
     if (slot == nullptr) {
         return ERR_OK;  // no slot: see the note in recv_callback
     }
-    LwipTcpTransport* self = slot->owner;
+    LwipRawTransport* self = slot->owner;
     const PcbScope pcb_scope(self->callback_pcb_, pcb);
     const CallbackScope scope(*self);
     const ConnectionId id = self->clients_.id_at(slot->index);
-    pico_http::LwipTcpTransport::flush_tx(*slot);
+    pico_http::LwipRawTransport::flush_tx(*slot);
     if (id.valid()) {
         self->finish_close_if_drained(id, *slot);
     }
     return self->consume_abort(pcb);
 }
 
-void LwipTcpTransport::error_callback(void* arg, err_t err) {
+void LwipRawTransport::error_callback(void* arg, err_t err) {
     auto* slot = static_cast<Slot*>(arg);
     if (slot == nullptr) {
         return;
     }
     // lwIP has already freed the pcb here; clearing it first makes the shared
     // teardown skip every tcp_* call on the dead pointer.
-    LwipTcpTransport* self = slot->owner;
+    LwipRawTransport* self = slot->owner;
     const CallbackScope scope(*self);
     slot->pcb = nullptr;
     const DisconnectReason reason = (err == ERR_RST)
