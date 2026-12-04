@@ -83,8 +83,6 @@ constexpr std::uint32_t TIME_WAIT_EXPIRY_MS =
 // delivered by the next.
 constexpr int LOOPBACK_ROUNDS = 16;
 
-// Time the fake platform charges for each now_us() call while a test sets it.
-constexpr std::uint32_t SLOW_HOLD_US = 600;
 // Time the fake platform charges for each now_us() reading in the receive
 // tests. One reading interval is over the 1 ms budget in the first and under
 // it in the second, where two intervals are over it.
@@ -775,6 +773,9 @@ TEST_F(LwipRawTransportTest, EveryOperationHoldsTheStackLockOnce) {
 }
 
 #ifndef NDEBUG
+// Time the fake platform charges for each now_us() call in the slow hold.
+constexpr std::uint32_t SLOW_HOLD_US = 600;
+
 // AR-3: the sampler counts a hold over 500 us as outside the budget.
 TEST_F(LwipRawTransportTest, LockHoldSamplerSeparatesSlowHolds) {
     LwipRawTransport::reset_lock_hold_stats();
