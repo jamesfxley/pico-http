@@ -39,7 +39,13 @@ evidence.
 - `src/tcp/` holds the portable transport interface, slot table and deadline
   scheduler. `src/tcp/lwip_raw/` holds the generic lwIP raw-API transport,
   which takes its platform services through `ILwipPlatform`; its CMake target
-  is built only with the Pico SDK, which supplies lwIP.
+  builds with the Pico SDK's lwIP in firmware builds and, in a build without the
+  SDK, with the lwIP targets named by `PICO_HTTP_LWIP_TARGET`; firmware never
+  takes that variable. An installed package offers it as the `lwip_raw`
+  component, which needs the consumer's lwIP in a package built without the
+  SDK and uses the SDK's lwIP in a firmware package. Host tests build it over
+  a loopback lwIP (`tests/lwip_raw/`), and their configure fails when the host
+  lwIP is missing.
   `src/tcp/lwip_pico_cyw43/` holds the Pico cyw43 implementation of that
   interface and the `make_http_service()` factory.
 - `src/util/` holds `TxRing`. `FixedString`, byte accessors and `HeapWatermark`

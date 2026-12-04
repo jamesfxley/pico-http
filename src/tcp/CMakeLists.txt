@@ -1,5 +1,5 @@
-# The host-safe transport core is header-only. The generic lwIP transport and
-# its Pico glue are separate firmware targets.
+# The host-safe transport core is header-only. The generic lwIP transport is
+# built wherever lwIP is available to it; its Pico glue is firmware-only.
 add_library(pico_http_tcp INTERFACE)
 add_library(pico_http::tcp ALIAS pico_http_tcp)
 
@@ -27,10 +27,13 @@ target_link_libraries(pico_http_tcp INTERFACE
     pico_http::util
 )
 
-if(PICO_HTTP_BUILD_FIRMWARE)
+if(PICO_HTTP_BUILD_LWIP_RAW)
     add_subdirectory(lwip_raw)
+endif()
+if(PICO_HTTP_BUILD_FIRMWARE)
     add_subdirectory(lwip_pico_cyw43)
 endif()
 
-# Host tests cover the portable core; device tests cover the lwIP transport and
-# its Pico glue.
+# Host tests cover the portable core and, over a loopback lwIP, the generic
+# lwIP transport; device tests cover the lwIP transport on the Pico and its
+# Pico glue.

@@ -261,10 +261,16 @@ For another platform running lwIP's raw API, implement `ILwipPlatform`
 the interface supplies the lwIP lock, a millisecond and a microsecond clock, the
 periodic timeout scan, the completion signal and the completion lock.
 `LwipPicoCyw43Platform` in `src/tcp/lwip_pico_cyw43/` is the reference
-implementation. The `pico_http::lwip_raw` target exists only in Pico SDK
-builds, because the SDK supplies lwIP and its port headers; another platform
-compiles `src/tcp/lwip_raw/` against its own lwIP and port headers. A stack
-other than lwIP needs the custom `ITcpTransport` below.
+implementation. The `pico_http::lwip_raw` target builds without the Pico SDK:
+set `PICO_HTTP_LWIP_TARGET` to the target or targets that supply lwIP's core
+sources, the port's `arch/` headers and `lwipopts.h`, and request it from an
+installed package as `find_package(pico_http COMPONENTS lwip_raw)` (README,
+Building without the Pico SDK). A firmware build always uses the SDK's lwIP,
+and the same component call works against a firmware package. `lwipopts.h`
+must meet the assertions in `pico_http/lwipopts_assertions.hpp`.
+`tests/lwip_raw/` is a working reference: a fake `ILwipPlatform` and a raw-API
+client over lwIP's loopback interface. A stack other than lwIP needs the
+custom `ITcpTransport` below.
 
 `TransportBase` provides generation-tagged slots (AR-4), deadlines (AR-7),
 drain-close (TR-5) and deferred disconnect notification. Derive with a slot
