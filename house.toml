@@ -51,6 +51,50 @@ expect = "fails"
 stage = "producer-configure"
 message = "PICO_LWIPOPTS_TARGET must name the target"
 
+# The package built with the lwip_raw component. The producer has no host tests,
+# so tests/consumer-lwip-raw/producer_lwip.cmake creates the lwIP target that
+# PICO_HTTP_LWIP_TARGET names, and the axis PICO_LWIPOPTS_TARGET is cleared
+# because that lwIP carries lwipopts.h. The path is relative to the repository
+# root, where the gate runs cmake.
+[[packages.root.consumer_cases]]
+name = "lwip-raw-component"
+tree = "host"
+source = "tests/consumer-lwip-raw"
+producer_args = [
+    "-DPICO_LWIPOPTS_TARGET=",
+    "-DPICO_HTTP_LWIP_TARGET=pico_http_producer_lwip",
+    "-DCMAKE_PROJECT_pico_http_INCLUDE=tests/consumer-lwip-raw/producer_lwip.cmake",
+]
+consumer_args = [
+    "-DCONSUMER_LWIP_DIR=/opt/pico-sdk/lib/lwip",
+    "-DPICO_HTTP_LWIP_TARGET=consumer_lwip",
+]
+expect = "runs"
+
+[[packages.root.consumer_cases]]
+name = "lwip-raw-component-without-lwip"
+tree = "host"
+source = "tests/consumer-lwip-raw"
+producer_args = [
+    "-DPICO_LWIPOPTS_TARGET=",
+    "-DPICO_HTTP_LWIP_TARGET=pico_http_producer_lwip",
+    "-DCMAKE_PROJECT_pico_http_INCLUDE=tests/consumer-lwip-raw/producer_lwip.cmake",
+]
+consumer_args = ["-DCONSUMER_LWIP_DIR=/opt/pico-sdk/lib/lwip"]
+expect = "fails"
+stage = "consumer-configure"
+message = "the lwip_raw component takes lwIP from the consumer: set PICO_HTTP_LWIP_TARGET"
+
+[[packages.root.consumer_cases]]
+name = "http-only-with-lwip-raw-package"
+tree = "host"
+producer_args = [
+    "-DPICO_LWIPOPTS_TARGET=",
+    "-DPICO_HTTP_LWIP_TARGET=pico_http_producer_lwip",
+    "-DCMAKE_PROJECT_pico_http_INCLUDE=tests/consumer-lwip-raw/producer_lwip.cmake",
+]
+expect = "runs"
+
 [ci.axes]
 profile = "PICO_HTTP_PROFILE"
 lwipopts = "PICO_LWIPOPTS_TARGET"

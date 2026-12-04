@@ -45,7 +45,10 @@ evidence.
   component, which needs the consumer's lwIP in a package built without the
   SDK and uses the SDK's lwIP in a firmware package. Host tests build it over
   a loopback lwIP (`tests/lwip_raw/`), and their configure fails when the host
-  lwIP is missing.
+  lwIP is missing. The consumer gate proves the component from an installed
+  package: `tests/consumer-lwip-raw/` builds a consumer against an lwIP target
+  it creates with `tests/lwip_raw/host_lwip.cmake`, the file the host tests and
+  the producer also use.
   `src/tcp/lwip_pico_cyw43/` holds the Pico cyw43 implementation of that
   interface and the `make_http_service()` factory.
 - `src/util/` holds `TxRing`. `FixedString`, byte accessors and `HeapWatermark`
