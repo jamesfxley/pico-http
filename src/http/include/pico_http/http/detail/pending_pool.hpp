@@ -3,9 +3,9 @@
 
 #include <cstddef>
 
+#include "emb_util/containers/flat_map.hpp"
 #include "pico_http/http/message.hpp"
 #include "pico_http/tcp/connection_id.hpp"
-#include "pico_util/containers/flat_map.hpp"
 
 /// \file pending_pool.hpp
 /// Stable response entries lent for one dispatch or completion (AR-9, BR-12).
@@ -63,7 +63,7 @@ class PendingPool {
     [[nodiscard]] bool full() const noexcept { return entries_.full(); }
 
    private:
-    pico_util::FlatMap<ConnectionId, HTTPResponse, Capacity> entries_;
+    emb_util::FlatMap<ConnectionId, HTTPResponse, Capacity> entries_;
 };
 
 }  // namespace pico_http::detail

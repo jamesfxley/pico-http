@@ -11,8 +11,8 @@
 #include <utility>
 #include <vector>
 
+#include "emb_util/bytes/as_bytes.hpp"
 #include "pico_http/tcp/tcp_transport.hpp"
-#include "pico_util/bytes/as_bytes.hpp"
 
 namespace pico_http::testing {
 
@@ -169,7 +169,7 @@ std::size_t FakeTcpTransport::deliver(ConnectionId client,
 
 std::size_t FakeTcpTransport::deliver_text(ConnectionId client,
                                            std::string_view text) {
-    return deliver(client, pico_util::as_bytes(text));
+    return deliver(client, emb_util::as_bytes(text));
 }
 
 std::size_t FakeTcpTransport::deliver_segmented(
@@ -185,8 +185,7 @@ std::size_t FakeTcpTransport::deliver_segmented(
         }
         const std::size_t window =
             sim->rx_window - std::min(sim->rx_unacked, sim->rx_window);
-        const std::span<const std::uint8_t> bytes =
-            pico_util::as_bytes(segment);
+        const std::span<const std::uint8_t> bytes = emb_util::as_bytes(segment);
         const std::size_t accepted = std::min(bytes.size(), window);
         if (accepted == 0) {
             break;

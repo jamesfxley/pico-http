@@ -6,9 +6,9 @@
 #include <span>
 #include <string_view>
 
+#include "emb_util/containers/fixed_string.hpp"
 #include "pico_http/config/sizing.hpp"
 #include "pico_http/http/detail/parsing.hpp"
-#include "pico_util/containers/fixed_string.hpp"
 
 namespace pico_http {
 
@@ -30,12 +30,12 @@ class HTTPHeaders {
     /// Header slots available to the parser.
     static constexpr size_t MAX_HEADERS = INLINE_CAPACITY;
 
-    // One byte over the advertised cap for pico_util::FixedString's terminator,
+    // One byte over the advertised cap for emb_util::FixedString's terminator,
     // so a name or value of exactly MAX_HEADER_* characters is stored whole.
     /// Storage for a header name, one byte over MAX_HEADER_NAME.
-    using NameStorage = pico_util::FixedString<MAX_HEADER_NAME + 1>;
+    using NameStorage = emb_util::FixedString<MAX_HEADER_NAME + 1>;
     /// Storage for a header value, one byte over MAX_HEADER_VALUE.
-    using ValueStorage = pico_util::FixedString<MAX_HEADER_VALUE + 1>;
+    using ValueStorage = emb_util::FixedString<MAX_HEADER_VALUE + 1>;
 
     /// One stored header. Both fields are fixed-capacity and inline, so a
     /// Header costs the same whatever it holds and nothing is allocated.

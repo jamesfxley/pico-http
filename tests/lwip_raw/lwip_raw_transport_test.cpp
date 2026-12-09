@@ -23,12 +23,12 @@
 #include <string_view>
 #include <vector>
 
+#include "emb_util/bytes/as_bytes.hpp"
 #include "lwipopts.h"
 #include "pico_http/config/sizing.hpp"
 #include "pico_http/tcp/connection_id.hpp"
 #include "pico_http/tcp/lwip_raw/lwip_platform.hpp"
 #include "pico_http/tcp/tcp_transport.hpp"
-#include "pico_util/bytes/as_bytes.hpp"
 
 /// \file lwip_raw_transport_test.cpp
 /// LwipRawTransport over lwIP's loopback interface, with a fake platform and a
@@ -389,7 +389,7 @@ class LwipRawTransportTest : public ::testing::Test {
     }
 
     static std::span<const std::uint8_t> bytes(std::string_view text) {
-        return pico_util::as_bytes(text);
+        return emb_util::as_bytes(text);
     }
 
     [[nodiscard]] FakePlatform& platform() { return platform_; }

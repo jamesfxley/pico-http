@@ -8,10 +8,10 @@
 #include <span>
 #include <string_view>
 
+#include "emb_util/containers/fixed_string.hpp"
 #include "pico_http/config/limits.hpp"
 #include "pico_http/http/detail/parsing.hpp"
 #include "pico_http/http/headers.hpp"
-#include "pico_util/containers/fixed_string.hpp"
 
 /// \file http_parser.hpp
 /// Single-pass, fixed-storage HTTP request parsing across arbitrary byte
@@ -807,9 +807,9 @@ class HttpParser {
     std::size_t rl_bytes_ = 0;
     std::size_t head_bytes_ = 0;
 
-    pico_util::FixedString<Limits::MAX_METHOD + 1> method_{};
-    pico_util::FixedString<Limits::MAX_URI + 1> uri_{};
-    pico_util::FixedString<Limits::MAX_VERSION + 1> version_{};
+    emb_util::FixedString<Limits::MAX_METHOD + 1> method_{};
+    emb_util::FixedString<Limits::MAX_URI + 1> uri_{};
+    emb_util::FixedString<Limits::MAX_VERSION + 1> version_{};
     HTTPHeaders headers_{};
 
     std::array<std::uint8_t, Limits::MAX_BUFFERED_BODY> body_{};

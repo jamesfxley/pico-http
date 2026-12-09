@@ -10,6 +10,8 @@
 #include <system_error>
 #include <type_traits>
 
+#include "emb_util/containers/fixed_string.hpp"
+#include "emb_util/heap/heap_watermark.hpp"
 #include "hardware/timer.h"
 #include "lwip/ip4_addr.h"
 #include "lwip/memp.h"
@@ -30,8 +32,6 @@
 #include "pico_http/http/message.hpp"
 #include "pico_http/tcp/lwip_pico_cyw43/lwip_pico_cyw43_transport.hpp"
 #include "pico_logging/logging/logging.hpp"
-#include "pico_util/containers/fixed_string.hpp"
-#include "pico_util/heap/heap_watermark.hpp"
 
 /// \file main.cpp
 /// Benchmark firmware with limits and post-init heap tracking (OR-3, AR-1).
@@ -66,7 +66,7 @@ namespace layout {
 using Profile = PICO_HTTP_ACTIVE_PROFILE;
 using Limits = Profile::Limits;
 template <std::size_t N>
-using Field = pico_util::FixedString<N>;
+using Field = emb_util::FixedString<N>;
 static_assert(sizeof(pico_http::HTTPHeaders) == 5380,
               "parsed header storage moved: update the per-slot table");
 static_assert(sizeof(Field<Limits::MAX_METHOD + 1>) +
@@ -105,13 +105,13 @@ extern char __StackLimit;
 extern char __bss_end__;
 }
 
-// The heap tracker samples post-init growth (AR-1, pico_util:MR-1).
+// The heap tracker samples post-init growth (AR-1, emb_util:MR-1).
 // Steady-state calls run in the async context; a main-loop caller would need
 // cyw43_arch_lwip_begin()/end().
 // cppcoreguidelines-avoid-non-const-global-variables: the tracker is armed
 // after start() and updated by callbacks.
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-pico_util::HeapWatermark g_heap;
+emb_util::HeapWatermark g_heap;
 
 uint32_t free_heap_bytes() {
     // clang-analyzer-security.PointerSub: the linker symbols bound one heap
@@ -119,7 +119,7 @@ uint32_t free_heap_bytes() {
     // NOLINTNEXTLINE(clang-analyzer-security.PointerSub)
     auto total = static_cast<uint32_t>(&__StackLimit - &__bss_end__);
     return total -
-           static_cast<uint32_t>(pico_util::HeapWatermark::in_use_bytes());
+           static_cast<uint32_t>(emb_util::HeapWatermark::in_use_bytes());
 }
 
 void arm_heap_growth_tracking() { g_heap.arm(); }

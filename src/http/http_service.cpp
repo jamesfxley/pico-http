@@ -22,6 +22,7 @@ static_assert(pico_http::VERSION_PATCH == PICO_HTTP_CMAKE_VERSION_PATCH);
 #include <utility>
 #include <vector>
 
+#include "emb_util/bytes/as_bytes.hpp"
 #include "pico_http/http/detail/default_handlers.hpp"
 #include "pico_http/http/detail/keep_alive.hpp"
 #include "pico_http/http/detail/parsing.hpp"
@@ -31,7 +32,6 @@ static_assert(pico_http::VERSION_PATCH == PICO_HTTP_CMAKE_VERSION_PATCH);
 #include "pico_http/http/message.hpp"
 #include "pico_http/http/route_table.hpp"
 #include "pico_http/tcp/tcp_transport.hpp"
-#include "pico_util/bytes/as_bytes.hpp"
 
 /// \file http_service.cpp
 /// Connection state, incremental parsing and response streaming.
@@ -887,7 +887,7 @@ void HttpService::begin_internal_error(Conn& conn, HTTPResponse& response) {
     // Free the handler's copied body before the writer takes the response
     // over: adopting it would leave its allocation held by the slot.
     std::vector<std::uint8_t>().swap(response.body);
-    std::copy_n(pico_util::as_bytes(INTERNAL_ERROR).begin(),
+    std::copy_n(emb_util::as_bytes(INTERNAL_ERROR).begin(),
                 INTERNAL_ERROR.size(), conn.writer.head_buffer().begin());
     conn.writer.begin(INTERNAL_ERROR.size(), response, detail::Framing::SIZED);
     conn.writer.drop_body();
@@ -978,7 +978,7 @@ void HttpService::begin_boundary_response(Conn& conn, std::uint16_t code,
     conn.closing = true;
     // The head fits by the static_assert above. Every reason phrase is a
     // string literal.
-    conn.writer.begin(head.length(), pico_util::as_bytes(reason));
+    conn.writer.begin(head.length(), emb_util::as_bytes(reason));
 }
 
 void HttpService::serialize_error(Conn& conn, ParseResult error) {

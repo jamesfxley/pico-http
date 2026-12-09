@@ -9,6 +9,6 @@ house_cxx_add_module_test(pico_http posix
     LIBRARIES
         pico_http::posix
         pico_http::http
-        pico_util::heap
+        emb_util::heap
         Threads::Threads
 )

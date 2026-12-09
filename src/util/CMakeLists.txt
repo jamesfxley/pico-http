@@ -15,6 +15,6 @@ target_include_directories(pico_http_util INTERFACE
 
 target_compile_features(pico_http_util INTERFACE cxx_std_20)
 
-# Public headers use pico_util::ring_index, FixedString and as_bytes, so
-# consumers inherit pico_util.
-target_link_libraries(pico_http_util INTERFACE pico_util::core)
+# Public headers use emb_util::ring_index, FixedString and as_bytes, so
+# consumers inherit emb_util.
+target_link_libraries(pico_http_util INTERFACE emb_util::core)
