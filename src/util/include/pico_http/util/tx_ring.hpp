@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <span>
 
-#include "pico_util/containers/ring_index.hpp"
+#include "emb_util/containers/ring_index.hpp"
 
 namespace pico_http {
 
@@ -47,19 +47,19 @@ class TxRing {
     /// ring is full and the caller should retry after an ack() frees space.
     std::size_t write(std::span<const std::uint8_t> data) {
         const std::size_t to_copy = std::min(data.size(), free_space());
-        pico_util::RingPosition tail = index_of(unsent_ + in_flight_);
+        emb_util::RingPosition tail = index_of(unsent_ + in_flight_);
         std::size_t copied = 0;
         while (copied < to_copy) {
             const std::size_t run =
-                pico_util::ring_run<Capacity>(
-                    tail, pico_util::RingCount{to_copy - copied})
+                emb_util::ring_run<Capacity>(
+                    tail, emb_util::RingCount{to_copy - copied})
                     .elements;
             std::copy_n(
                 data.begin() + static_cast<std::ptrdiff_t>(copied), run,
                 storage_.begin() + static_cast<std::ptrdiff_t>(tail.index));
             copied += run;
-            tail = pico_util::ring_index<Capacity>(tail,
-                                                   pico_util::RingCount{run});
+            tail =
+                emb_util::ring_index<Capacity>(tail, emb_util::RingCount{run});
         }
         unsent_ += to_copy;
         return to_copy;
@@ -71,9 +71,9 @@ class TxRing {
         if (unsent_ == 0) {
             return {};
         }
-        const pico_util::RingPosition start = index_of(in_flight_);
+        const emb_util::RingPosition start = index_of(in_flight_);
         const std::size_t run =
-            pico_util::ring_run<Capacity>(start, pico_util::RingCount{unsent_})
+            emb_util::ring_run<Capacity>(start, emb_util::RingCount{unsent_})
                 .elements;
         return std::span<const std::uint8_t>(storage_.data() + start.index,
                                              run);
@@ -97,23 +97,23 @@ class TxRing {
     /// Clear storage during teardown only. A live transport can still
     /// reference in-flight bytes.
     void clear() noexcept {
-        head_ = pico_util::RingPosition{};
+        head_ = emb_util::RingPosition{};
         unsent_ = 0;
         in_flight_ = 0;
     }
 
    private:
-    [[nodiscard]] pico_util::RingPosition index_of(
+    [[nodiscard]] emb_util::RingPosition index_of(
         std::size_t offset_from_head) const noexcept {
         // Ring occupancy keeps head_ + offset_from_head below 2 * Capacity,
         // as ring_index requires.
-        return pico_util::ring_index<Capacity>(
-            head_, pico_util::RingCount{offset_from_head});
+        return emb_util::ring_index<Capacity>(
+            head_, emb_util::RingCount{offset_from_head});
     }
 
     std::array<std::uint8_t, Capacity> storage_{};
     // index of oldest in-flight (unacked) byte
-    pico_util::RingPosition head_;
+    emb_util::RingPosition head_;
     std::size_t unsent_ = 0;     // bytes written but not yet sent
     std::size_t in_flight_ = 0;  // bytes sent but not yet acked
 };

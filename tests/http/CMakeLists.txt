@@ -7,7 +7,7 @@ house_cxx_add_module_test(pico_http http
         http_parser_test.cpp
         http_service_test.cpp
         http_deferred_test.cpp
-    LIBRARIES pico_http::testing pico_util::heap pico_util::testing
+    LIBRARIES pico_http::testing emb_util::heap emb_util::testing
 )
 
 # The fixed parser corpus runs in CI. libFuzzer explores generated input for

@@ -9,10 +9,10 @@
 #include <span>
 #include <string_view>
 
+#include "emb_util/bytes/as_bytes.hpp"
 #include "pico_http/http/detail/body_source.hpp"
 #include "pico_http/http/message.hpp"
 #include "pico_http/tcp/tcp_transport.hpp"
-#include "pico_util/bytes/as_bytes.hpp"
 
 /// \file response_writer.hpp
 /// Resumable response output. The caller selects chunked or close-delimited
@@ -238,7 +238,7 @@ class ResponseWriter {
                         WriteCounters counters) {
         while (continue_sent_bytes_ < CONTINUE_RESPONSE.size()) {
             const std::span<const std::uint8_t> remaining =
-                pico_util::as_bytes(CONTINUE_RESPONSE)
+                emb_util::as_bytes(CONTINUE_RESPONSE)
                     .subspan(continue_sent_bytes_);
             const std::size_t accepted = transport.send(id, remaining);
             if (accepted == 0) {

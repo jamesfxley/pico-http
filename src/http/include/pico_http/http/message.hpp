@@ -8,11 +8,11 @@
 #include <string_view>
 #include <vector>
 
+#include "emb_util/bytes/as_bytes.hpp"
+#include "emb_util/containers/fixed_string.hpp"
 #include "pico_http/config/profile.hpp"
 #include "pico_http/http/headers.hpp"
 #include "pico_http/tcp/connection_id.hpp"
-#include "pico_util/bytes/as_bytes.hpp"
-#include "pico_util/containers/fixed_string.hpp"
 
 namespace pico_http {
 
@@ -84,7 +84,7 @@ class StaticBody {
     /// Declare text storage that remains valid throughout the response.
     [[nodiscard]] static StaticBody outliving_response(
         std::string_view content) {
-        return StaticBody(pico_util::as_bytes(content));
+        return StaticBody(emb_util::as_bytes(content));
     }
 
     /// The bytes to transmit.
@@ -155,8 +155,8 @@ struct HTTPResponse {
     /// Status code sent on the status line.
     uint16_t status_code = STATUS_OK;
     /// Reason phrase sent after the code. Truncated at STATUS_TEXT_CAPACITY.
-    pico_util::FixedString<STATUS_TEXT_CAPACITY + 1> status_text =
-        pico_util::FixedString<STATUS_TEXT_CAPACITY + 1>::truncated("OK");
+    emb_util::FixedString<STATUS_TEXT_CAPACITY + 1> status_text =
+        emb_util::FixedString<STATUS_TEXT_CAPACITY + 1>::truncated("OK");
     /// Response headers. Content-Length and Transfer-Encoding are set by the
     /// service from the body mode, not here.
     HTTPHeaders headers{};

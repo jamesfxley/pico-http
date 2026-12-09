@@ -27,7 +27,7 @@ This guide describes the implementation. Requirement tags refer to the
    └──────────────────────────────────────┘
 
    src/config/   sizing profile, boundary limits, slot count  (every sizing layer)
-   src/util/     TxRing  (FixedString and as_bytes are pico-util's)
+   src/util/     TxRing  (FixedString and as_bytes are emb-util's)
    src/lwipopts/ what is required of the application's lwipopts.h
    src/lwipopts_reference/
                  a reference configuration meeting it
@@ -227,14 +227,14 @@ and increments `responses_refused`.
 `BodyResult` records outcomes, including two successful copies.
 `ParseResult` retains protocol numeric values: zero means incomplete, and
 `is_error()` compares against `FIRST_ERROR_STATUS`. It therefore cannot use
-the `pico_util::Result` convention that zero means success.
+the `emb_util::Result` convention that zero means success.
 
 ## Observability
 
 `statistics()` exposes connection, request, parser, timeout, flow-control and
 byte counters (OR-1..4). The benchmark serves counters at `/stats`, limits at
-`/limits` and identity at `/info`. Its pico-util `HeapWatermark`
-measures post-init growth (AR-1, pico_util:MR-1).
+`/limits` and identity at `/info`. Its emb-util `HeapWatermark`
+measures post-init growth (AR-1, emb_util:MR-1).
 
 ## Allocation
 

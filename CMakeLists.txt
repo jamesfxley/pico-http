@@ -49,18 +49,18 @@ house_cxx_declare_install_option(PICO_HTTP)
 
 # Exported targets need their dependencies in an export set, so dependency
 # install rules are enabled before fetching.
-pico_family_propagate_install(PICO_HTTP PICO_UTIL)
-pico_family_dependency(pico_util
-    REPOSITORY https://github.com/jamesfxley/pico-util.git
-    REVISION 27194947f8f85a0867742b20e263ea5b15170eaf)
-pico_family_make_available(pico_util)
+pico_family_propagate_install(PICO_HTTP EMB_UTIL)
+pico_family_dependency(emb_util
+    REPOSITORY https://github.com/jamesfxley/emb-util.git
+    REVISION 196bd9863c59d186e8c004070183df3ba548b642)
+pico_family_make_available(emb_util)
 
 # Only the firmware examples log; the library and its package do not depend
 # on pico-logging.
 if(PICO_HTTP_ENABLE_EXAMPLES AND PICO_HTTP_BUILD_FIRMWARE)
     pico_family_dependency(pico_logging
         REPOSITORY https://github.com/jamesfxley/pico-logging.git
-        REVISION 4fab1e36f1236eb08303f6a40cb7843dcaf9e089)
+        REVISION 4d5fea8b0a42ed544523aca4c5a69b89493f7934)
     pico_family_make_available(pico_logging)
 endif()
 
@@ -297,6 +297,6 @@ unset(pico_http_lwip_raw_index)
         CONFIG_SNIPPET "${PICO_HTTP_SDK_CONFIG}"
         NAMESPACE pico_http
         TARGETS ${PICO_HTTP_EXPORT_TARGETS}
-        DEPENDS pico_util
+        DEPENDS emb_util
     )
 endif()

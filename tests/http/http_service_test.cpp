@@ -14,11 +14,11 @@
 #include <utility>
 #include <vector>
 
+#include "emb_util/heap/heap_watermark.hpp"
 #include "pico_http/http/message.hpp"
 #include "pico_http/tcp/tcp_transport.hpp"
 #include "pico_http/testing/fake_tcp_transport.hpp"
 #include "pico_http/testing/service_harness.hpp"
-#include "pico_util/heap/heap_watermark.hpp"
 
 using pico_http::Disposition;
 using pico_http::HTTPRequestView;
@@ -1231,7 +1231,7 @@ TEST(HttpServiceTest, CopiedBodyOverTheCapIsAnswered500) {
 
 // Direct body writes also enforce the copied-body cap (BR-14).
 TEST(HttpServiceTest, ARefusedCopiedBodyIsFreedNotHeld) {
-    if (!pico_util::HeapWatermark::measuring()) {
+    if (!emb_util::HeapWatermark::measuring()) {
         GTEST_SKIP() << "this build cannot read the live heap";
     }
     Harness harness;
@@ -1243,17 +1243,17 @@ TEST(HttpServiceTest, ARefusedCopiedBodyIsFreedNotHeld) {
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
-    const std::size_t before = pico_util::HeapWatermark::in_use_bytes();
+    const std::size_t before = emb_util::HeapWatermark::in_use_bytes();
     const std::string response =
         round_trip(harness, id, "GET /over HTTP/1.1\r\nHost: h\r\n\r\n");
     ASSERT_TRUE(response.starts_with("HTTP/1.1 500 "));
-    EXPECT_LT(pico_util::HeapWatermark::in_use_bytes(), before + (BIG / 2));
+    EXPECT_LT(emb_util::HeapWatermark::in_use_bytes(), before + (BIG / 2));
 }
 
 // A reserved capacity above the body cap detects untrimmed adoption. The 8 B
 // window keeps the response in flight during measurement (AR-1).
 TEST(HttpServiceTest, SpareBodyCapacityIsNotCarriedIntoTheSlot) {
-    if (!pico_util::HeapWatermark::measuring()) {
+    if (!emb_util::HeapWatermark::measuring()) {
         GTEST_SKIP() << "this build cannot read the live heap";
     }
     Harness harness(/*send_capacity=*/8);
@@ -1266,18 +1266,18 @@ TEST(HttpServiceTest, SpareBodyCapacityIsNotCarriedIntoTheSlot) {
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
-    const std::size_t before = pico_util::HeapWatermark::in_use_bytes();
+    const std::size_t before = emb_util::HeapWatermark::in_use_bytes();
     harness.wire->deliver_text(id, "GET /direct HTTP/1.1\r\nHost: h\r\n\r\n");
     ASSERT_GT(harness.wire->send_inflight(id),
               0U);  // One copied body within the cap may remain in flight.
-    EXPECT_LE(pico_util::HeapWatermark::in_use_bytes(),
+    EXPECT_LE(emb_util::HeapWatermark::in_use_bytes(),
               before + HttpService::Limits::MAX_BUFFERED_BODY);
 }
 
 // The static-body control isolates copied heap from fake-transport storage
 // (AR-1).
 TEST(HttpServiceTest, ACopiedBodyStalledMidSendIsFreedWhenThePeerResets) {
-    if (!pico_util::HeapWatermark::measuring()) {
+    if (!emb_util::HeapWatermark::measuring()) {
         GTEST_SKIP() << "this build cannot read the live heap";
     }
     constexpr std::size_t CAP = HttpService::Limits::MAX_BUFFERED_BODY;
@@ -1295,11 +1295,11 @@ TEST(HttpServiceTest, ACopiedBodyStalledMidSendIsFreedWhenThePeerResets) {
                 return Disposition::COMPLETE;
             }));
         const ConnectionId id = harness.wire->connect();
-        const std::size_t before = pico_util::HeapWatermark::in_use_bytes();
+        const std::size_t before = emb_util::HeapWatermark::in_use_bytes();
         harness.wire->deliver_text(id, "GET /body HTTP/1.1\r\nHost: h\r\n\r\n");
         EXPECT_GT(harness.wire->send_inflight(id), 0U);
         harness.wire->reset_peer(id);
-        return pico_util::HeapWatermark::in_use_bytes() - before;
+        return emb_util::HeapWatermark::in_use_bytes() - before;
     };
     const std::size_t control = growth(false);
     EXPECT_LT(growth(true), control + (CAP / 2));
@@ -1308,7 +1308,7 @@ TEST(HttpServiceTest, ACopiedBodyStalledMidSendIsFreedWhenThePeerResets) {
 // The fake retains sent bytes. A static-body control isolates heap held by
 // the idle slot (AR-1).
 TEST(HttpServiceTest, ASentCopiedBodyIsNotHeldByTheSlot) {
-    if (!pico_util::HeapWatermark::measuring()) {
+    if (!emb_util::HeapWatermark::measuring()) {
         GTEST_SKIP() << "this build cannot read the live heap";
     }
     constexpr std::size_t CAP = HttpService::Limits::MAX_BUFFERED_BODY;
@@ -1326,14 +1326,14 @@ TEST(HttpServiceTest, ASentCopiedBodyIsNotHeldByTheSlot) {
                 return Disposition::COMPLETE;
             }));
         const ConnectionId id = harness.wire->connect();
-        const std::size_t before = pico_util::HeapWatermark::in_use_bytes();
+        const std::size_t before = emb_util::HeapWatermark::in_use_bytes();
         {
             const std::string response = round_trip(
                 harness, id, "GET /body HTTP/1.1\r\nHost: h\r\n\r\n");
             EXPECT_TRUE(response.ends_with(x_body(CAP)));
         }
         EXPECT_TRUE(harness.wire->is_open(id));
-        return pico_util::HeapWatermark::in_use_bytes() - before;
+        return emb_util::HeapWatermark::in_use_bytes() - before;
     };
     const std::size_t control = growth(false);
     EXPECT_LT(growth(true), control + (CAP / 2));

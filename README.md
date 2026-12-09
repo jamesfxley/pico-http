@@ -74,13 +74,13 @@ server.start(80);
 | `pico_http::posix` | `PosixTransport`, a transport over non-blocking POSIX sockets for Linux hosts. The application calls `poll_once()` on its own thread and every callback runs inside it; `poll(2)` supplies readiness and a self-pipe wakes it for deferred completions. It needs no lwIP and no Pico SDK, is never built for firmware or on a host that is not Linux, and installs with the host package |
 | `pico_http::lwip_pico_cyw43` | `LwipPicoCyw43Platform` (cyw43_arch, async context, critical section), `LwipPicoCyw43Transport` and `make_http_service()` from `pico_http/tcp/lwip_pico_cyw43/default_service.hpp` (firmware builds). `pico_http::core` links it in firmware builds |
 | `pico_http::config` | The sizing profile, boundary limits and slot count. Carries the profile selection as a usage requirement, so a consumer is compiled against the same layout it links |
-| `pico_http::util` | `TxRing`, the header-only transmit ring. `FixedString` and the byte accessors are pico-util's |
+| `pico_http::util` | `TxRing`, the header-only transmit ring. `FixedString` and the byte accessors are emb-util's |
 | `pico_http::lwipopts_assertions` | What the generic lwIP transport requires of the application's `lwipopts.h`; the Pico glue asserts `NO_SYS == 1` itself. Assertions only; it defines no lwIP option |
 | `pico_http::lwipopts_fallback` | A reference configuration meeting them, to copy or to name in `PICO_LWIPOPTS_TARGET`. Outside the automatic link graph |
 | `pico_http::testing` | `FakeTcpTransport` and `ServiceHarness`: drive the HTTP layer from host tests (deliver bytes, ack sends, inject RSTs, advance time). Exported with the package from a host build; a firmware build exports `lwip_raw` and `lwip_pico_cyw43` as well, and a host build that sets `PICO_HTTP_LWIP_TARGET` offers `lwip_raw` as a component (see Building without the Pico SDK) |
 | `pico_http::core` | Umbrella INTERFACE target linking the library targets above |
 
-Product dependency pins live in CMakeLists.txt: pico-util for the library, and
+Product dependency pins live in CMakeLists.txt: emb-util for the library, and
 pico-logging for the firmware examples only.
 The `infra` submodule supplies the pinned family and House build support.
 Source overrides are explicit; sibling checkouts are not discovered.

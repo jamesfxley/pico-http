@@ -34,7 +34,7 @@ target_link_libraries(pico_http_bench PRIVATE
     pico_http_strict
     pico_http::core
     pico_logging::core
-    pico_util::core
+    emb_util::core
     pico_stdlib
     pico_cyw43_arch_lwip_threadsafe_background
 )

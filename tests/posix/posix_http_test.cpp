@@ -12,11 +12,11 @@
 #include <thread>
 #include <utility>
 
+#include "emb_util/bytes/as_bytes.hpp"
 #include "peer.hpp"
 #include "pico_http/http/http_service.hpp"
 #include "pico_http/http/message.hpp"
 #include "pico_http/tcp/posix/posix_transport.hpp"
-#include "pico_util/bytes/as_bytes.hpp"
 #include "support.hpp"
 
 /// \file posix_http_test.cpp
@@ -96,7 +96,7 @@ TEST_F(PosixHttpTest, ServesAKeepAliveConnectionOverSockets) {
     const Peer peer(transport_->bound_port());
     ASSERT_TRUE(peer.connected());
     for (int request = 0; request < 2; ++request) {
-        ASSERT_EQ(peer.try_send(pico_util::as_bytes(GET_HELLO)),
+        ASSERT_EQ(peer.try_send(emb_util::as_bytes(GET_HELLO)),
                   static_cast<ssize_t>(GET_HELLO.size()));
         std::string text;
         ASSERT_TRUE(read_until(peer, text, "world"));
@@ -111,7 +111,7 @@ TEST_F(PosixHttpTest, ServesAKeepAliveConnectionOverSockets) {
 TEST_F(PosixHttpTest, ConnectionCloseDrainsThenClosesAsServerClosed) {
     Peer peer(transport_->bound_port());
     ASSERT_TRUE(peer.connected());
-    ASSERT_EQ(peer.try_send(pico_util::as_bytes(GET_HELLO_CLOSE)),
+    ASSERT_EQ(peer.try_send(emb_util::as_bytes(GET_HELLO_CLOSE)),
               static_cast<ssize_t>(GET_HELLO_CLOSE.size()));
     std::string text;
     ASSERT_TRUE(read_until(peer, text, "world"));
@@ -135,7 +135,7 @@ TEST_F(PosixHttpTest, ConnectionCloseDrainsThenClosesAsServerClosed) {
 TEST_F(PosixHttpTest, ADeferredResponseCompletedFromAnotherThreadIsSent) {
     const Peer peer(transport_->bound_port());
     ASSERT_TRUE(peer.connected());
-    ASSERT_EQ(peer.try_send(pico_util::as_bytes(GET_LATER)),
+    ASSERT_EQ(peer.try_send(emb_util::as_bytes(GET_LATER)),
               static_cast<ssize_t>(GET_LATER.size()));
     ASSERT_TRUE(
         pump_until(*transport_, [&] { return deferred_.request.valid(); }));

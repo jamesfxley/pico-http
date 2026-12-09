@@ -8,9 +8,9 @@
 #include <utility>
 #include <vector>
 
+#include "emb_util/containers/fixed_string.hpp"
 #include "pico_http/http/detail/parsing.hpp"
 #include "pico_http/http/message.hpp"
-#include "pico_util/containers/fixed_string.hpp"
 
 namespace pico_http {
 
@@ -28,8 +28,8 @@ class RouteTable {
     static constexpr size_t URI_CAPACITY = 128U;
 
     struct Route {
-        pico_util::FixedString<METHOD_CAPACITY + 1> method;
-        pico_util::FixedString<URI_CAPACITY> uri_pattern;
+        emb_util::FixedString<METHOD_CAPACITY + 1> method;
+        emb_util::FixedString<URI_CAPACITY> uri_pattern;
         RequestHandler handler;
     };
 

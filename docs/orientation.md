@@ -2,7 +2,7 @@
 
 pico-http is a C++20 HTTP/1.1 server over raw lwIP for Pico 2 W (RP2350), with
 a POSIX socket transport for Linux hosts.
-It depends on pico-util, and its firmware examples also use pico-logging. It
+It depends on emb-util, and its firmware examples also use pico-logging. It
 uses House through the pinned pico-tooling family. This guide covers local
 commands, layout and constraints.
 
@@ -58,7 +58,7 @@ evidence.
   host targets; the consumer gate links it, and `tests/posix/` runs it over
   loopback sockets.
 - `src/util/` holds `TxRing`. `FixedString`, byte accessors and `HeapWatermark`
-  belong to pico-util. Only the benchmark links `HeapWatermark`.
+  belong to emb-util. Only the benchmark links `HeapWatermark`.
 - `src/testing/` holds `FakeTcpTransport` for host tests of the HTTP layer.
 - `src/lwipopts/` asserts the application configuration that any platform
   needs, in one translation unit; the Pico glue asserts its own options in
@@ -105,4 +105,4 @@ common rules. The [family routes](../infra/agents/AGENTS.md) name the guides.
 - `ParseResult` keeps HTTP status codes as its error values. Zero is
   `INCOMPLETE`, so `is_error()` compares against `FIRST_ERROR_STATUS`.
   The service must send the encoded status. The [error model](architecture.md#errors)
-  explains why this differs from `pico_util::Result`.
+  explains why this differs from `emb_util::Result`.

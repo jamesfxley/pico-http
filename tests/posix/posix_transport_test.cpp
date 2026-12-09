@@ -22,11 +22,11 @@
 #include <thread>
 #include <vector>
 
+#include "emb_util/heap/heap_watermark.hpp"
 #include "peer.hpp"
 #include "pico_http/config/sizing.hpp"
 #include "pico_http/tcp/connection_id.hpp"
 #include "pico_http/tcp/tcp_transport.hpp"
-#include "pico_util/heap/heap_watermark.hpp"
 #include "support.hpp"
 
 /// \file posix_transport_test.cpp
@@ -1176,7 +1176,7 @@ class CountingSink final : public ITransportEvents {
 // before the end of the test is invisible to it. A sanitiser replaces the
 // allocator the watermark reads, so the test skips there.
 TEST(PosixTransportAllocationTest, SteadyStateLeavesNoNetHeapGrowth) {
-    if (!pico_util::HeapWatermark::measuring()) {
+    if (!emb_util::HeapWatermark::measuring()) {
         GTEST_SKIP() << "the allocator is not readable in this build";
     }
     PosixTransport transport;
@@ -1190,7 +1190,7 @@ TEST(PosixTransportAllocationTest, SteadyStateLeavesNoNetHeapGrowth) {
     std::array<std::uint8_t, 64> in{};
     out.fill(0x7E);
     constexpr int ROUNDS = 2000;
-    pico_util::HeapWatermark heap;
+    emb_util::HeapWatermark heap;
     heap.arm();
 
     for (int i = 0; i < ROUNDS && sink.connects == 0; ++i) {

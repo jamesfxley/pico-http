@@ -10,15 +10,15 @@
 #include <type_traits>
 #include <vector>
 
+#include "emb_util/testing/allocation_counter.hpp"
 #include "pico_http/config/profile.hpp"
 #include "pico_http/http/headers.hpp"
 #include "pico_http/http/message.hpp"
-#include "pico_util/testing/allocation_counter.hpp"
 
 // Exactly one translation unit per executable may include
 // allocation_operators.ipp. Its non-inline replacement operators would
 // otherwise cause duplicate symbols.
-#include "pico_util/testing/allocation_operators.ipp"  // IWYU pragma: keep, it defines the replaced operators
+#include "emb_util/testing/allocation_operators.ipp"  // IWYU pragma: keep, it defines the replaced operators
 
 using pico_http::HTTPResponse;
 
@@ -54,9 +54,9 @@ TEST(HttpResponseTest, SetBodyOverTheCapAllocatesNothing) {
     const std::string over(CAP + 1, 'x');
     HTTPResponse::BodyResult result{};
     {
-        const pico_util::testing::AllocationGuard guard;
+        const emb_util::testing::AllocationGuard guard;
         result = res.set_body(over);
-        EXPECT_EQ(pico_util::testing::AllocationGuard::count(), 0U);
+        EXPECT_EQ(emb_util::testing::AllocationGuard::count(), 0U);
     }
     EXPECT_EQ(result, HTTPResponse::BodyResult::REFUSED);
     EXPECT_TRUE(res.body_refused);
