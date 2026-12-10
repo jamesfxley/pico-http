@@ -75,7 +75,7 @@ t14 (timeout precision: slow), t17 (body-mode comparison), t18
 | t9 | Dripped headers; checks fixed header timeout and concurrent service of a normal client. |
 | t10 | Error statuses, chunked decode, HEAD fallback, leading CRLF and Expect handling. Request-line, header-count, body, syntax, transfer-coding and HTTP-version limits run on the wire. Host tests cover header-line, head-total, header-storage and Host limits; t5 covers the connection cap. |
 | t11 | Bit-exact 256 KB generated download through a 4×MSS TX ring. |
-| t12 | Reclaims a stalled reader through the write timeout while a parallel `/ping` remains served. |
+| t12 | Reclaims a stalled reader through the write timeout while parallel `/ping` probes remain served; checks probe connect and response p90 and the board's lwIP `tcp.drop` and `tcp.memerr`. |
 | t13 | Pipelined input held behind a closed receive window; checks throttle events and zero corruption. |
 | t14 | Opt-in header and idle timeout precision. |
 | t15 | Checks zero post-init heap growth after the static/generator workload. |
