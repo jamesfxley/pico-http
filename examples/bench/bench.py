@@ -2529,7 +2529,7 @@ def history_comparison(results, info):
         document = json.loads(path.read_text())
         conditions = document["conditions"]
         if any(conditions.get(key) != info.get(key)
-               for key in ("profile", "build_type", "board")):
+               for key in ("profile", "build_type", "board", "wifi_pm")):
             return {"file": path.name, "unavailable": "reference conditions differ"}
         reference = document["results"]
     except (OSError, ValueError, KeyError) as error:
@@ -2679,6 +2679,8 @@ def main(argv=None):
             "build_type": cfg.info.get("build_type"),
             "profile": cfg.info.get("profile"),
             "board": cfg.info.get("board"),
+            # CYW43 power management value read back after the join.
+            "wifi_pm": cfg.info.get("wifi_pm"),
         },
         "results": results,
         "rf_health": health,

@@ -454,7 +454,8 @@ what makes the handler's eventual `respond()` inert (AR-4).
   records, both RF-health summaries and functional/device-internal verdicts.
   Committed records stay unchanged. Review
   assesses trends and jumps; no numerical reference comparison changes exit
-  status. Each record identifies firmware, profile, board, build type and time.
+  status. Each record identifies firmware, profile, board, build type, CYW43 power
+  management mode and time; the bench runs with power save off.
 - **A/B protocol** — comparative runs execute on identical hardware, same
   session, interleaved.
 

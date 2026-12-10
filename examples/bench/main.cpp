@@ -10,6 +10,14 @@
 #include <system_error>
 #include <type_traits>
 
+// cyw43.h declares the power-management calls and cyw43_ll.h the security
+// constants; neither has a C++ linkage guard, which pico/cyw43_arch.h
+// supplies when it includes them.
+extern "C" {
+#include "cyw43.h"
+#include "cyw43_ll.h"
+}
+
 #include "emb_util/containers/fixed_string.hpp"
 #include "emb_util/heap/heap_watermark.hpp"
 #include "hardware/timer.h"
@@ -140,7 +148,8 @@ void blink_forever(uint32_t interval_ms) {
     }
 }
 
-void connect_wifi() {
+// Returns the power management value read back once power save is off.
+uint32_t connect_wifi() {
     // PICO_HTTP_WIFI_SSID is a compile definition and is empty only in an
     // unconfigured build, which is the build clang-tidy sees. Reading that as a
     // redundant initialiser and dropping it leaves SSID permanently empty, so
@@ -160,11 +169,6 @@ void connect_wifi() {
     cyw43_arch_enable_sta_mode();
     PICO_LOG_INFO << "Connecting to Wi-Fi SSID '" << SSID << "'...";
 
-    // misc-include-cleaner: pico/stdlib.h supplies the CYW43 constant through
-    // headers that cannot stand alone. The constant has its own statement.
-    // This keeps clang-format from separating this justification from the
-    // suppression on the next line.
-    // NOLINTNEXTLINE(misc-include-cleaner)
     const auto auth = CYW43_AUTH_WPA2_AES_PSK;
     while (cyw43_arch_wifi_connect_timeout_ms(PICO_HTTP_WIFI_SSID,
                                               PICO_HTTP_WIFI_PASSWORD, auth,
@@ -172,10 +176,23 @@ void connect_wifi() {
         PICO_LOG_WARN << "Wi-Fi connect failed, retrying...";
     }
 
+    // baselines/README.md gives the reason for running with power save off.
+    // The driver ignores the chip's answer to both calls, so only the value
+    // read back shows whether the mode took.
+    uint32_t pm_mode = 0;
+    if (cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM) != 0 ||
+        cyw43_wifi_get_pm(&cyw43_state, &pm_mode) != 0 ||
+        pm_mode != CYW43_NONE_PM) {
+        PICO_LOG_ERROR << "Wi-Fi power save could not be turned off";
+        blink_forever(ERROR_BLINK_MS);
+    }
+
     cyw43_arch_lwip_begin();
     const char* ip = ip4addr_ntoa(netif_ip4_addr(netif_default));
     cyw43_arch_lwip_end();
-    PICO_LOG_INFO << "Wi-Fi connected, IP address: " << ip;
+    PICO_LOG_INFO << "Wi-Fi connected, IP address: " << ip
+                  << ", power management mode: " << pm_mode;
+    return pm_mode;
 }
 
 // The alphabet pattern depends only on byte offset, allowing resumption in
@@ -468,8 +485,10 @@ void handle_limits(const HttpService& server, HTTPResponse& res) {
                  "application/json");
 }
 
-// The response identifies the build and profile (OR-4).
-void handle_info(const HttpService& server, HTTPResponse& res) {
+// The response identifies the build, the profile and the power management
+// value read back after the join (OR-4).
+void handle_info(const HttpService& server, uint32_t wifi_pm,
+                 HTTPResponse& res) {
     const HttpService::KeepAliveConfig& ka = server.keep_alive_config();
 
     static_assert(512 <= HANDLER_STACK_BUDGET);
@@ -481,7 +500,8 @@ void handle_info(const HttpService& server, HTTPResponse& res) {
         "\"tx_ring_capacity\":%zu,\"max_connections\":%zu,"
         "\"memp_num_tcp_pcb\":%u,\"tcp_rto_ms\":%u,"
         "\"keep_alive_enabled\":%s,\"keep_alive_idle_timeout_s\":%lu,"
-        "\"keep_alive_max_requests\":%lu,\"payload_max_bytes\":%u}",
+        "\"keep_alive_max_requests\":%lu,\"payload_max_bytes\":%u,"
+        "\"wifi_pm\":%lu}",
         PICO_HTTP_BENCH_VERSION, PICO_HTTP_BENCH_BOARD, PICO_HTTP_BENCH_PROFILE,
         PICO_HTTP_BENCH_BUILD_TYPE, pico_http::TX_RING_CAPACITY,
         HttpService::MAX_CONNECTIONS, static_cast<unsigned>(MEMP_NUM_TCP_PCB),
@@ -490,7 +510,8 @@ void handle_info(const HttpService& server, HTTPResponse& res) {
         static_cast<unsigned>(LWIP_TCP_RTO_TIME), ka.enabled ? "true" : "false",
         static_cast<unsigned long>(ka.idle_timeout_seconds),
         static_cast<unsigned long>(ka.max_requests_per_connection),
-        static_cast<unsigned>(PAYLOAD_MAX_BYTES));
+        static_cast<unsigned>(PAYLOAD_MAX_BYTES),
+        static_cast<unsigned long>(wifi_pm));
     res.set_body(std::string_view(buf, static_cast<size_t>(len)),
                  "application/json");
 }
@@ -669,7 +690,8 @@ void pump_deferred_work(HttpService& server, DeferredWorkTable& table) {
 }
 
 // Returns false if a route literal is rejected; boot reports the failure.
-bool register_routes(HttpService& server, DeferredWorkTable& deferred_work) {
+bool register_routes(HttpService& server, DeferredWorkTable& deferred_work,
+                     uint32_t wifi_pm) {
     bool ok = true;
     ok = server.add_route("GET", "/ping",
                           [](const HTTPRequestView&, HTTPResponse& res) {
@@ -735,11 +757,12 @@ bool register_routes(HttpService& server, DeferredWorkTable& deferred_work) {
              }) &&
          ok;
 
-    ok = server.add_route("GET", "/info",
-                          [&server](const HTTPRequestView&, HTTPResponse& res) {
-                              handle_info(server, res);
-                              return Disposition::COMPLETE;
-                          }) &&
+    ok = server.add_route(
+             "GET", "/info",
+             [&server, wifi_pm](const HTTPRequestView&, HTTPResponse& res) {
+                 handle_info(server, wifi_pm, res);
+                 return Disposition::COMPLETE;
+             }) &&
          ok;
 
     ok = server.add_route("GET", "/limits",
@@ -769,7 +792,7 @@ int main() {
         return -1;
     }
 
-    connect_wifi();
+    const uint32_t wifi_pm = connect_wifi();
 
     DeferredWorkTable deferred_work{};
 
@@ -778,7 +801,7 @@ int main() {
     auto server_ptr = std::make_unique<HttpService>(
         std::make_unique<LwipPicoCyw43Transport>());
     HttpService& server = *server_ptr;
-    if (!register_routes(server, deferred_work)) {
+    if (!register_routes(server, deferred_work, wifi_pm)) {
         PICO_LOG_ERROR << "A route was rejected: pattern exceeds the table's "
                           "fixed capacity";
         blink_forever(50);
