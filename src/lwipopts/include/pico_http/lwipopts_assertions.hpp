@@ -71,6 +71,12 @@ static_assert(pico_http::lwipopts::MEMP_NUM_PBUF_VALUE >=
                       pico_http::lwipopts::TCP_SND_QUEUELEN_VALUE,
               "MEMP_NUM_PBUF must cover MAX_CONNECTIONS x TCP_SND_QUEUELEN "
               "PBUF_ROM headers for the zero-copy transmit path");
+// The transport sizes each write to whole new segments of two pbufs, keeping
+// one pbuf back for extending the last queued segment. Below three the
+// transport sizes no write, so a response never starts (AR-5).
+static_assert(pico_http::lwipopts::TCP_SND_QUEUELEN_VALUE >= 3,
+              "TCP_SND_QUEUELEN must leave room for one two-pbuf segment "
+              "beside the pbuf the transport keeps back");
 
 // The out-of-order queue is bounded, so a peer that withholds one segment
 // cannot pin RAM indefinitely.

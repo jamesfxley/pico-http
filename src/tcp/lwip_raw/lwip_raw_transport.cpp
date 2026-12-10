@@ -5,6 +5,8 @@
 #include <lwip/ip_addr.h>
 #include <lwip/opt.h>
 #include <lwip/pbuf.h>
+// lwIP-private: the option lengths and flags tcp_write sizes segments with.
+#include <lwip/priv/tcp_priv.h>
 #include <lwip/tcp.h>
 
 #include <algorithm>
@@ -16,6 +18,15 @@
 #include "pico_http/config/sizing.hpp"
 #include "pico_http/tcp/lwip_raw/lwip_platform.hpp"
 #include "pico_http/tcp/tcp_transport.hpp"
+
+// queue_room() evaluates LWIP_HOOK_TCP_OUT_TCPOPT_LENGTH, which may call a C
+// function that the application declares in LWIP_HOOK_FILENAME. lwIP's own
+// sources include that file for the same reason (opt.h).
+#ifdef LWIP_HOOK_FILENAME
+extern "C" {
+#include LWIP_HOOK_FILENAME
+}
+#endif
 
 // This translation unit checks the application's lwIP configuration (AR-10).
 #include "pico_http/lwipopts_assertions.hpp"  // IWYU pragma: keep
@@ -44,21 +55,17 @@ static_assert(TX_RING_CAPACITY <= static_cast<std::size_t>(TCP_SND_BUF),
 // most one full RX buffer.
 static_assert(ADVERTISED_RX_WINDOW <= MAX_RECVED_CHUNK,
               "advertised window must fit a single uint16_t tcp_recved()");
-// flush_tx needs room for one new segment beside the pbuf that may extend
-// the last queued segment (AR-2).
-static_assert(static_cast<std::size_t>(TCP_SND_QUEUELEN) >= 3,
-              "TCP_SND_QUEUELEN must admit at least one zero-copy segment");
 
 namespace {
 
 constexpr std::uint8_t POLL_INTERVAL_TICKS = 4;  // lwIP poll ticks (~2 s)
 
 // Bytes one tcp_write() call may take without lwIP refusing it for queue
-// length. lwIP 2.2's tcp_write cuts new segments at the MSS or half the
-// peer's largest window, whichever is smaller, less the timestamp option. A
-// zero-copy write takes up to one pbuf to extend the last queued segment and
-// two for each new segment, and lwIP refuses a write whose pbufs would take
-// the connection past TCP_SND_QUEUELEN; it counts the refusal as tcp.memerr.
+// length. A zero-copy write takes up to one pbuf to extend the last queued
+// segment and two for each new segment. lwIP refuses a write whose pbufs would
+// take the connection past TCP_SND_QUEUELEN, and counts the refusal as
+// tcp.memerr. The segment arithmetic below is lwIP 2.2's tcp_write
+// (tcp_out.c).
 std::size_t queue_room(const tcp_pcb* pcb) {
     constexpr auto QUEUE_LIMIT = static_cast<std::size_t>(TCP_SND_QUEUELEN);
     const std::size_t queued = tcp_sndqueuelen(pcb);
@@ -66,15 +73,42 @@ std::size_t queue_room(const tcp_pcb* pcb) {
         return 0;
     }
     const std::size_t new_segments = (QUEUE_LIMIT - queued - 1) / 2;
-    std::size_t segment = pcb->mss;
+
+    // A segment is at most the MSS, or half the largest window the peer has
+    // offered when that is smaller and not zero.
+    std::size_t limit = pcb->mss;
     const std::size_t half_window = pcb->snd_wnd_max / 2U;
     if (half_window != 0) {
-        segment = std::min(segment, half_window);
+        limit = std::min(limit, half_window);
     }
-    const std::size_t options = static_cast<std::size_t>(pcb->mss) -
-                                static_cast<std::size_t>(tcp_mss(pcb));
-    segment = segment > options ? segment - options : 0;
-    return new_segments * segment;
+    // Data segments carry the timestamp option once both ends have agreed it.
+    // lwIP then raises the limit to at least LWIP_TCP_OPT_LEN_TS + 1 (11),
+    // which is below the 12 bytes the option takes in a segment.
+#if LWIP_TCP_TIMESTAMPS
+    const bool timestamps = (pcb->flags & TF_TIMESTAMP) != 0;
+    if (timestamps) {
+        limit =
+            std::max(limit, static_cast<std::size_t>(LWIP_TCP_OPT_LEN_TS) + 1U);
+    }
+    const std::uint8_t option_flags =
+        timestamps ? TF_SEG_OPTS_TS : std::uint8_t{0};
+#else
+    const std::uint8_t option_flags = 0;
+#endif
+    // lwIP's own option bytes, as the u8_t its option-length hook takes.
+    const auto internal_options =
+        static_cast<std::uint8_t>(LWIP_TCP_OPT_LENGTH(option_flags));
+#ifdef LWIP_HOOK_TCP_OUT_TCPOPT_LENGTH
+    const auto options = static_cast<std::size_t>(
+        LWIP_HOOK_TCP_OUT_TCPOPT_LENGTH(pcb, internal_options));
+#else
+    const auto options = static_cast<std::size_t>(internal_options);
+#endif
+    // lwIP subtracts in 16 bits, and this matches it: a limit below the
+    // options wraps to a payload near 64 KiB, and a limit equal to them leaves
+    // no payload, so lwIP refuses every write and the cap is 0.
+    const auto payload = static_cast<std::uint16_t>(limit - options);
+    return new_segments * payload;
 }
 
 // All lock-hold samples are written on the serialised async context (AR-3).
