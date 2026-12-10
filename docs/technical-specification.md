@@ -311,7 +311,7 @@ radio interference can move a single run's figures. The network numbers below
 are documented expectations, not pass/fail limits, including the recorded 10%
 reference-regression expectation. Acceptance evidence is a complete measurement
 record with conditions and a review assessment of its trend and any unexplained
-jump. The first recorded 0.1.0 runs begin that history. Device-internal processing
+jump. The 0.2.0 reference records in `examples/bench/baselines/` begin that history. Device-internal processing
 and lock timing retain their mechanised bounds. Functional robustness and
 protocol timeouts retain their mechanised checks, including client-observed
 recovery and closure checks; those are not speed expectations.

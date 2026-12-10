@@ -35,13 +35,11 @@ alongside the sweep.
 The bench image turns CYW43 power save off after it joins
 (`cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM)`), refuses to serve unless the
 value read back is `CYW43_NONE_PM` (16 in `cyw43_pm_value()` form), and reports
-that value as `wifi_pm` in `/info`. The Pico SDK's default mode, PM2
-(`CYW43_PERFORMANCE_PM` in the SDK's `cyw43.h`), lets the radio sleep 200 ms
-after the last activity, and on the bench a request that follows more than
-about 200 ms of silence is answered late. A test whose requests are spaced
-further apart than that, such as t12's probes every 0.5 s, then measures the
-radio's power policy rather than the server. Sustained traffic keeps the radio
-awake.
+that value as `wifi_pm` in `/info`. The Pico SDK's default mode, PM2, answers a request that reaches a sleeping
+radio late ([usage guide](../../../docs/usage-guide.md#wi-fi-power-save)), so a
+test whose requests are spaced more than about 200 ms apart, such as t12's
+probes every 0.5 s, would measure the radio's power policy rather than the
+server.
 
 `CMAKE_BUILD_TYPE` is part of a run's conditions, not a detail: a Debug bench
 build is materially slower than a Release one, so throughput and latency are
@@ -57,8 +55,8 @@ The reference records, each run on 0.2.0:
 
 | File | Profile | Build | Suite |
 |---|---|---|---|
-| `pico2w-default.json` | `default` | Release | full t1–t22 |
-| `pico2w-p8rp2350.json` | P8-RP2350 (`-DPICO_HTTP_PROFILE=p8-rp2350`) | Release | full t1–t22 |
+| `pico2w-default.json` | `default` | Release | default set: t1–t22 except the opt-in t7, t14, t17, t18 and t21 |
+| `pico2w-p8rp2350.json` | P8-RP2350 (`-DPICO_HTTP_PROFILE=p8-rp2350`) | Release | default set: t1–t22 except the opt-in t7, t14, t17, t18 and t21 |
 | `pico2w-default-debug-t5.json` | `default` | Debug | t5 only: the lock-hold timing record |
 
 `history_comparison` selects the file by the run's recorded profile and build
@@ -105,9 +103,8 @@ transfer time. Completion and allocation checks decide its verdict.
 
 ## Status
 
-No 0.1.0 reference run is recorded. The run conditions above explain why
-lock-hold timing needs a Debug build and why Debug rates cannot be compared
-with Release.
+The run conditions above explain why lock-hold timing needs a Debug build and
+why Debug rates cannot be compared with Release.
 
 History comparisons require matching recorded profile, build type, board and
 power management mode.

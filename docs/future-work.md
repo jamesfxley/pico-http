@@ -60,9 +60,9 @@ run on the second through static bounded SPSC queues with a multicore-FIFO
 doorbell; queue overflow answers 503 through BR-12; and with no executor
 registered the service keeps the existing behaviour. Acceptance: AR-3's p99
 lock hold stays within budget under 8 connections, `/ping` latency stays
-within the reference record (`examples/bench/baselines/`) while a heavy route saturates the second
-core, the bench suite (t1–t22) passes, a 24-hour soak passes and post-init
-heap growth is zero.
+within the reference record (`examples/bench/baselines/`) while a heavy
+route saturates the second core, the bench suite (t1–t22) passes, a
+24-hour soak passes and post-init heap growth is zero.
 
 ### Version cost
 
