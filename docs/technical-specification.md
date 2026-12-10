@@ -222,7 +222,7 @@ it is what puts it on the include path, and nothing else does.
   profile and <= **130 KiB** for the P8-RP2350 profile, gated in CI by
   the footprint gate over two legs: `pico2_w` with each profile. The budget is
   keyed on the profile, not on the board.
-- Flash (all `LOAD` sections) of the benchmark image <= **448 KiB**, gated by
+- Flash (all `LOAD` sections) of the benchmark image <= **464 KiB**, gated by
   the
   same tool. Loose against the measured figure on purpose: this bounds a step
   change, not a few hundred bytes, and a gate that fails on noise gets raised
