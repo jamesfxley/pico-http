@@ -87,6 +87,6 @@ t14 (timeout precision: slow), t17 (body-mode comparison), t18
 | t21 | One thousand reset, malformed-line, overlong-header and slowloris events. A fresh `/ping` completes within 1 s while two slowloris slots remain, then timeout reclaims them. Checks slots, heap and counters. |
 | t22 | Backpressured downloads across all slots with 8 KiB pipelined input behind each. Checks complete bit-exact output, throttling, zero overflow and no failed lwIP allocations. Records the pbuf high-water mark. |
 
-History comparisons require matching recorded profile, build type and board.
+History comparisons follow the [baseline guide](baselines/README.md).
 The default Debug t5 record is selected for Debug; a missing or mismatched
 reference is recorded as unavailable and never changes exit status.
