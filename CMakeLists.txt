@@ -7,7 +7,7 @@ include(cmake/pico_family_bootstrap.cmake)
 # checked (AR-12).
 pico_family_bootstrap(PICO_HTTP PLATFORM rp2350 CYW43)
 
-project(pico_http VERSION 0.1.0 LANGUAGES C CXX ASM)
+project(pico_http VERSION 0.2.0 LANGUAGES C CXX ASM)
 
 house_cxx_common_settings(${PICO_HTTP_BUILD_FIRMWARE})
 pico_family_init_sdk(${PICO_HTTP_BUILD_FIRMWARE})
@@ -60,7 +60,7 @@ pico_family_make_available(emb_util)
 if(PICO_HTTP_ENABLE_EXAMPLES AND PICO_HTTP_BUILD_FIRMWARE)
     pico_family_dependency(pico_logging
         REPOSITORY https://github.com/jamesfxley/pico-logging.git
-        REVISION 4d5fea8b0a42ed544523aca4c5a69b89493f7934)
+        REVISION 19cd71de9a07ed4262ec4a686ecc522ffeb7be95)
     pico_family_make_available(pico_logging)
 endif()
 
