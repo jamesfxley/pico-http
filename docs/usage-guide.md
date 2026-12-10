@@ -36,6 +36,21 @@ requests allocate nothing afterwards (AR-1).
 Transport callbacks drive the server after `start()`. The main loop only needs
 to remain alive.
 
+### Wi-Fi power save
+
+The library leaves the CYW43 power-save mode to the application. The Pico
+SDK's default, `CYW43_PERFORMANCE_PM` in the SDK's `cyw43.h`, is PM2: the radio
+sleeps once 200 ms pass without Wi-Fi activity. A request that reaches a
+sleeping radio is answered late, by about 100 ms and sometimes by more than
+500 ms on a Pico 2 W. Sustained traffic keeps the radio awake and is not
+delayed. An application that needs prompt first responses sets
+`cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM)` after joining the network, as the
+[bench](../examples/bench/README.md) does. The cost is current: the CYW43439
+datasheet gives about 37 mA for the radio listening without power save against
+about 1.3 mA on average under PM2, as design goals rather than board
+measurements. A longer PM2 sleep return, set through `cyw43_pm_value()`, lies
+between the two and is not measured.
+
 ## Routes and handlers
 
 <!-- example: routes -->
