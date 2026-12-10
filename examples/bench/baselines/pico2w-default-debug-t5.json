@@ -1,0 +1,166 @@
+{
+  "timestamp": "2026-12-10T22:08:26+00:00",
+  "host": "<bench-host>",
+  "port": 80,
+  "info": {
+    "version": "0.2.0",
+    "board": "pico2_w",
+    "profile": "default",
+    "build_type": "Debug",
+    "tx_ring_capacity": 5840,
+    "max_connections": 8,
+    "memp_num_tcp_pcb": 12,
+    "tcp_rto_ms": 1000,
+    "keep_alive_enabled": true,
+    "keep_alive_idle_timeout_s": 15,
+    "keep_alive_max_requests": 16,
+    "payload_max_bytes": 262144,
+    "wifi_pm": 16
+  },
+  "conditions": {
+    "build_type": "Debug",
+    "profile": "default",
+    "board": "pico2_w",
+    "wifi_pm": 16
+  },
+  "results": {
+    "t5": {
+      "per_n": [
+        {
+          "n": 1,
+          "completed": 358,
+          "rps": 119.0,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 2,
+          "completed": 720,
+          "rps": 239.5,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 3,
+          "completed": 1040,
+          "rps": 345.7,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 4,
+          "completed": 1328,
+          "rps": 441.3,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 5,
+          "completed": 1347,
+          "rps": 446.7,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 6,
+          "completed": 1444,
+          "rps": 478.8,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 7,
+          "completed": 1469,
+          "rps": 486.6,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 8,
+          "completed": 1499,
+          "rps": 496.8,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 9,
+          "completed": 1479,
+          "rps": 490.3,
+          "worker_failures": 1,
+          "refusals_slot_full_delta": 1
+        }
+      ],
+      "connection_cap": 8,
+      "rps_at_cap": 496.8,
+      "target_rps_at_cap": 250.0,
+      "workload_ok": true,
+      "refusals_over_cap": 1,
+      "rr3_pass": true,
+      "lock_hold_samples": 4503,
+      "lock_hold_max_us": 160,
+      "lock_hold_p99_within_500us": true,
+      "ar3_measured": true,
+      "ar3_pass": true,
+      "pass": true
+    }
+  },
+  "rf_health": {
+    "before": {
+      "samples": 15,
+      "errors": 0,
+      "min_ms": 5.599,
+      "p50_ms": 5.944,
+      "max_ms": 12.499
+    },
+    "after": {
+      "samples": 15,
+      "errors": 0,
+      "min_ms": 6.009,
+      "p50_ms": 7.003,
+      "max_ms": 12.665
+    }
+  },
+  "history_comparison": {
+    "file": "pico2w-default-debug-t5.json",
+    "unavailable": "[Errno 2] No such file or directory: '/workspaces/pico-http/examples/bench/baselines/pico2w-default-debug-t5.json'"
+  },
+  "lwip_stats_end": {
+    "mem": {
+      "avail": 28208,
+      "used": 0,
+      "max": 1080,
+      "err": 0
+    },
+    "pbuf_pool": {
+      "avail": 24,
+      "used": 1,
+      "max": 1,
+      "err": 0
+    },
+    "tcp_seg": {
+      "avail": 144,
+      "used": 0,
+      "max": 12,
+      "err": 0
+    },
+    "tcp_pcb": {
+      "avail": 12,
+      "used": 2,
+      "max": 12,
+      "err": 0
+    },
+    "pbuf_ref": {
+      "avail": 192,
+      "used": 0,
+      "max": 8,
+      "err": 0
+    },
+    "tcp": {
+      "xmit": 12471,
+      "recv": 14596,
+      "drop": 0,
+      "memerr": 0,
+      "err": 0
+    }
+  }
+}

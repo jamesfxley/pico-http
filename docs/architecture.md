@@ -267,8 +267,7 @@ increasing value storage also increases accepted line length.
 | Pico glue (`LwipPicoCyw43Platform`, `LwipPicoCyw43Transport`) | — | t1 receive-callback timing (PR-2), t8 RST robustness, t9 slowloris, t11 256 KB download, t14 timeout precision, t22 every receive window held at once |
 
 Device validation uses Pico 2 W. The [benchmark](../examples/bench/README.md)
-produces [baseline records](../examples/bench/baselines/); reference records
-are deferred (FW-4).
+produces the [baseline records](../examples/bench/baselines/).
 
 ## Scope exclusions
 

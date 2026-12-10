@@ -1,9 +1,9 @@
 # Benchmark baselines
 
-This directory holds recorded `bench.py` measurements for review. None is
-committed yet. A committed run will keep its timestamp, firmware
-identity, profile, build type, board and conditions, and is never replaced to
-obtain a verdict.
+This directory holds recorded `bench.py` measurements for review. A committed
+run keeps its timestamp, firmware identity, profile, build type, board and
+conditions, and is never replaced to obtain a verdict. The bench's network
+address is replaced by `<bench-host>`.
 
 ## Review
 
@@ -53,8 +53,7 @@ power management mode (`wifi_pm`) in a `conditions` block.
 
 ## Baselines
 
-No reference record on 0.1.0 is committed yet. The files this directory
-is meant to hold:
+The reference records, each run on 0.2.0:
 
 | File | Profile | Build | Suite |
 |---|---|---|---|
@@ -63,7 +62,7 @@ is meant to hold:
 | `pico2w-default-debug-t5.json` | `default` | Debug | t5 only: the lock-hold timing record |
 
 `history_comparison` selects the file by the run's recorded profile and build
-type; until a file exists, the comparison is recorded as unavailable.
+type; where no file matches, the comparison is recorded as unavailable.
 
 t4 has no pass field. t1 latency percentiles and t3 throughput percentiles
 carry no speed verdict. t1 checks the internal receive-processing share; t3
