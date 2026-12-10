@@ -90,16 +90,23 @@ constexpr int DELIVERY_STEPS = 64;
 // which a full ring needs more pbufs than lwipopts/lwipopts.h lets one
 // connection queue.
 constexpr std::uint16_t SMALL_LINK_MTU = 576;
+// A loopback MTU giving a 100-byte MSS, after the 20-byte IPv4 and TCP
+// headers. In the second test build each data segment also carries 32 option
+// bytes (lwipopts/lwipopts.h), which leaves 68 bytes of payload, so a write
+// sized for larger segments needs more pbufs than lwIP lets one connection
+// queue.
+constexpr std::uint16_t TINY_LINK_MTU = 140;
 
 // Lowers the loopback MTU for one test, so both ends negotiate a small MSS,
 // and restores it afterwards.
 class SmallSegmentLink {
    public:
-    SmallSegmentLink() : loopback_(netif_find("lo0")) {
+    explicit SmallSegmentLink(std::uint16_t mtu)
+        : loopback_(netif_find("lo0")) {
         EXPECT_NE(loopback_, nullptr) << "no loopback interface";
         if (loopback_ != nullptr) {
             saved_mtu_ = loopback_->mtu;
-            loopback_->mtu = SMALL_LINK_MTU;
+            loopback_->mtu = mtu;
         }
     }
 
@@ -413,6 +420,58 @@ class LwipRawTransportTest : public ::testing::Test {
         settle();
     }
 
+    // AR-5: sends a full ring to the first connection's client and requires
+    // every byte to arrive with no queue-length refusal in lwIP.
+    void expect_ring_delivered(const Client& client) {
+        ASSERT_EQ(events().connects.size(), 1U);
+        const ConnectionId id = events().connects.front();
+        const std::string payload(pico_http::TX_RING_CAPACITY, 'z');
+        const auto refusals_before = lwip_stats.tcp.memerr;
+
+        ASSERT_EQ(transport().send(id, bytes(payload)), payload.size());
+        for (int step = 0;
+             step < DELIVERY_STEPS && client.received.size() < payload.size();
+             ++step) {
+            advance(TIMER_STEP_MS);
+        }
+
+        ASSERT_EQ(client.received.size(), payload.size());
+        EXPECT_EQ(client.received, payload);
+        EXPECT_EQ(lwip_stats.tcp.memerr, refusals_before);
+    }
+
+    // AR-5: offers sends to a client that stops reading, so lwIP's send queue
+    // fills, then lets it read again. Requires no queue-length refusal in
+    // lwIP and every accepted byte to arrive.
+    void expect_stalled_reader_resumes(Client& client) {
+        ASSERT_EQ(events().connects.size(), 1U);
+        const ConnectionId id = events().connects.front();
+        const std::string payload(pico_http::TX_RING_CAPACITY, 'z');
+        client.holds_window = true;
+        const auto refusals_before = lwip_stats.tcp.memerr;
+
+        std::string accepted;
+        for (int step = 0; step < DELIVERY_STEPS; ++step) {
+            const std::size_t taken = transport().send(id, bytes(payload));
+            accepted.append(payload, 0, taken);
+            advance(TIMER_STEP_MS);
+        }
+        EXPECT_EQ(lwip_stats.tcp.memerr, refusals_before);
+
+        client.holds_window = false;
+        ASSERT_NE(client.pcb, nullptr);
+        tcp_recved(client.pcb,
+                   static_cast<std::uint16_t>(client.received.size()));
+        for (int step = 0;
+             step < DELIVERY_STEPS && client.received.size() < accepted.size();
+             ++step) {
+            advance(TIMER_STEP_MS);
+        }
+        ASSERT_EQ(client.received.size(), accepted.size());
+        EXPECT_EQ(client.received, accepted);
+        EXPECT_EQ(lwip_stats.tcp.memerr, refusals_before);
+    }
+
     // Runs an operation and requires it to take the stack lock exactly once,
     // not nested inside another hold, and to leave it released. ILwipPlatform
     // allows nesting; this pins the single-lock behaviour the transport has.
@@ -600,58 +659,46 @@ TEST_F(LwipRawTransportTest, SendCarriesMoreThanTheSendBufferAcrossAcks) {
 // send queue holds, each write still fits the queue, so a response larger
 // than the queue flows instead of being refused on every retry.
 TEST_F(LwipRawTransportTest, ASmallSegmentLinkCarriesAFullRing) {
-    const SmallSegmentLink link;
+    const SmallSegmentLink link(SMALL_LINK_MTU);
     const Client& client = listen_and_connect();
-    ASSERT_EQ(events().connects.size(), 1U);
-    const ConnectionId id = events().connects.front();
-    const std::string payload(pico_http::TX_RING_CAPACITY, 'z');
-    const auto refusals_before = lwip_stats.tcp.memerr;
 
-    ASSERT_EQ(transport().send(id, bytes(payload)), payload.size());
-    for (int step = 0;
-         step < DELIVERY_STEPS && client.received.size() < payload.size();
-         ++step) {
-        advance(TIMER_STEP_MS);
-    }
-
-    ASSERT_EQ(client.received.size(), payload.size());
-    EXPECT_EQ(client.received, payload);
-    EXPECT_EQ(lwip_stats.tcp.memerr, refusals_before);
+    expect_ring_delivered(client);
 }
 
+// AR-5: each write fits the queue at the payload lwIP's segments actually
+// hold. In the second test build the timestamp and hook options take 32 of
+// each segment's 100 bytes.
+TEST_F(LwipRawTransportTest, ATinySegmentLinkCarriesAFullRing) {
+    const SmallSegmentLink link(TINY_LINK_MTU);
+    const Client& client = listen_and_connect();
+
+    expect_ring_delivered(client);
+}
+
+// lwIP 2.2.1's persist timer splits a queued segment without the
+// option-length hook's bytes (tcp_split_unsent_seg, tcp_out.c:876), so with
+// the hook defined a stalled reader corrupts the split segment inside lwIP.
+#ifndef LWIP_HOOK_TCP_OUT_TCPOPT_LENGTH
 // AR-5: a stalled reader leaves lwIP's send queue full. The transport waits
 // for room instead of offering writes lwIP must refuse, so lwIP's allocation
 // failure counter stays a count of allocation failures, and the bytes flow
 // once the reader resumes.
 TEST_F(LwipRawTransportTest, AStalledReaderDrawsNoQueueRefusals) {
-    const SmallSegmentLink link;
+    const SmallSegmentLink link(SMALL_LINK_MTU);
     Client& client = listen_and_connect();
-    ASSERT_EQ(events().connects.size(), 1U);
-    const ConnectionId id = events().connects.front();
-    const std::string payload(pico_http::TX_RING_CAPACITY, 'z');
-    client.holds_window = true;
-    const auto refusals_before = lwip_stats.tcp.memerr;
 
-    std::string accepted;
-    for (int step = 0; step < DELIVERY_STEPS; ++step) {
-        const std::size_t taken = transport().send(id, bytes(payload));
-        accepted.append(payload, 0, taken);
-        advance(TIMER_STEP_MS);
-    }
-    EXPECT_EQ(lwip_stats.tcp.memerr, refusals_before);
-
-    client.holds_window = false;
-    ASSERT_NE(client.pcb, nullptr);
-    tcp_recved(client.pcb, static_cast<std::uint16_t>(client.received.size()));
-    for (int step = 0;
-         step < DELIVERY_STEPS && client.received.size() < accepted.size();
-         ++step) {
-        advance(TIMER_STEP_MS);
-    }
-    ASSERT_EQ(client.received.size(), accepted.size());
-    EXPECT_EQ(client.received, accepted);
-    EXPECT_EQ(lwip_stats.tcp.memerr, refusals_before);
+    expect_stalled_reader_resumes(client);
 }
+
+// AR-5: a stalled reader on the tiny-segment link draws no queue refusal, and
+// every accepted byte arrives once it resumes.
+TEST_F(LwipRawTransportTest, ATinySegmentLinkResumesAStalledReader) {
+    const SmallSegmentLink link(TINY_LINK_MTU);
+    Client& client = listen_and_connect();
+
+    expect_stalled_reader_resumes(client);
+}
+#endif  // LWIP_HOOK_TCP_OUT_TCPOPT_LENGTH
 
 // AR-4: the peer closing ends the connection and invalidates its id.
 TEST_F(LwipRawTransportTest, PeerCloseReleasesTheSlot) {

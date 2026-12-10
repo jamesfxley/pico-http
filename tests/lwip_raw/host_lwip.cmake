@@ -12,8 +12,18 @@
 # including file has finished, so it is captured here.
 set(pico_http_host_lwipopts_dir "${CMAKE_CURRENT_LIST_DIR}/lwipopts")
 
-# Creates the static library <target> from the lwIP tree <lwip_dir>.
+# Creates the static library <target> from the lwIP tree <lwip_dir>. The
+# preprocessor definitions after DEFINITIONS select options in lwipopts.h; they
+# are PUBLIC, so every source that includes lwIP's headers through <target>
+# sees the configuration lwIP was compiled with.
 function(pico_http_add_host_lwip target lwip_dir)
+    cmake_parse_arguments(PARSE_ARGV 2 arg "" "" "DEFINITIONS")
+    if(arg_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR
+            "pico_http_add_host_lwip: unexpected arguments "
+            "${arg_UNPARSED_ARGUMENTS}")
+    endif()
+
     # lwIP's own file lists (src/Filelists.cmake) also configure its
     # documentation into the source tree, so the lists are repeated here: the
     # core and IPv4 sources. The configuration selects what each file
@@ -41,6 +51,10 @@ function(pico_http_add_host_lwip target lwip_dir)
         "${lwip_dir}/contrib/ports/unix/port/include"
         "${pico_http_host_lwipopts_dir}"
     )
+
+    if(arg_DEFINITIONS)
+        target_compile_definitions(${target} PUBLIC ${arg_DEFINITIONS})
+    endif()
 
     # The profile definitions select the window and pool sizes.
     target_link_libraries(${target} PUBLIC pico_http::config)

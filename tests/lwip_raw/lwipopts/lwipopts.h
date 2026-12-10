@@ -62,4 +62,21 @@
 #define TCP_QUEUE_OOSEQ 1
 #define TCP_OOSEQ_MAX_PBUFS 4
 
+/* The second test build (tests/lwip_raw/CMakeLists.txt) defines
+   PICO_HTTP_HOST_LWIP_TCP_OPTIONS so that every data segment carries option
+   bytes: the 12-byte timestamp option, which both loopback ends agree, and
+   20 bytes of NOP options (kind 1) that the output hooks add to every
+   segment. A SYN then carries the MSS option, the timestamp option and the
+   hook's bytes, 36 of TCP's 40 option bytes; window scaling and SACK, which
+   would add more, are off by lwIP's defaults. The hooks are functions with C
+   linkage in tests/lwip_raw/hooks/, whose header is the LWIP_HOOK_FILENAME. */
+#ifdef PICO_HTTP_HOST_LWIP_TCP_OPTIONS
+#define LWIP_TCP_TIMESTAMPS 1
+#define LWIP_HOOK_FILENAME "tcp_option_hooks.h"
+#define LWIP_HOOK_TCP_OUT_TCPOPT_LENGTH(pcb, internal_len) \
+    pico_http_test_tcpopt_length((pcb), (internal_len))
+#define LWIP_HOOK_TCP_OUT_ADD_TCPOPTS(p, hdr, pcb, opts) \
+    pico_http_test_add_tcpopts((p), (hdr), (pcb), (opts))
+#endif
+
 #endif /* PICO_HTTP_HOST_LWIPOPTS_H */
