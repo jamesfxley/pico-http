@@ -8,6 +8,7 @@
 #include <lwip/netif.h>
 #include <lwip/pbuf.h>
 #include <lwip/priv/tcp_priv.h>
+#include <lwip/stats.h>
 #include <lwip/sys.h>
 #include <lwip/tcp.h>
 #include <lwip/tcpbase.h>
@@ -82,6 +83,41 @@ constexpr std::uint32_t TIME_WAIT_EXPIRY_MS =
 // Loopback delivery can need several rounds: an ACK queued by one delivery is
 // delivered by the next.
 constexpr int LOOPBACK_ROUNDS = 16;
+// Timer steps a test waits for a full ring to reach the client.
+constexpr int DELIVERY_STEPS = 64;
+// The datagram size every IPv4 host must accept (RFC 791). Over loopback it
+// gives the 536-byte MSS TCP assumes for a peer that sends no MSS option, at
+// which a full ring needs more pbufs than lwipopts/lwipopts.h lets one
+// connection queue.
+constexpr std::uint16_t SMALL_LINK_MTU = 576;
+
+// Lowers the loopback MTU for one test, so both ends negotiate a small MSS,
+// and restores it afterwards.
+class SmallSegmentLink {
+   public:
+    SmallSegmentLink() : loopback_(netif_find("lo0")) {
+        EXPECT_NE(loopback_, nullptr) << "no loopback interface";
+        if (loopback_ != nullptr) {
+            saved_mtu_ = loopback_->mtu;
+            loopback_->mtu = SMALL_LINK_MTU;
+        }
+    }
+
+    SmallSegmentLink(const SmallSegmentLink&) = delete;
+    SmallSegmentLink& operator=(const SmallSegmentLink&) = delete;
+    SmallSegmentLink(SmallSegmentLink&&) = delete;
+    SmallSegmentLink& operator=(SmallSegmentLink&&) = delete;
+
+    ~SmallSegmentLink() {
+        if (loopback_ != nullptr) {
+            loopback_->mtu = saved_mtu_;
+        }
+    }
+
+   private:
+    netif* loopback_;
+    std::uint16_t saved_mtu_ = 0;
+};
 
 // Time the fake platform charges for each now_us() reading in the receive
 // tests. One reading interval is over the 1 ms budget in the first and under
@@ -253,6 +289,9 @@ struct Client {
     bool connected = false;
     bool peer_closed = false;
     bool failed = false;
+    // A stalled reader: received bytes stay unconsumed, so the advertised
+    // window closes.
+    bool holds_window = false;
     std::string received;
 };
 
@@ -271,7 +310,9 @@ err_t client_recv(void* arg, tcp_pcb* pcb, pbuf* data, err_t /*err*/) {
         client->received.append(static_cast<const char*>(chunk->payload),
                                 chunk->len);
     }
-    tcp_recved(pcb, data->tot_len);
+    if (!client->holds_window) {
+        tcp_recved(pcb, data->tot_len);
+    }
     pbuf_free(data);
     return ERR_OK;
 }
@@ -553,6 +594,63 @@ TEST_F(LwipRawTransportTest, SendCarriesMoreThanTheSendBufferAcrossAcks) {
     }
 
     EXPECT_EQ(client.received, payload);
+}
+
+// AR-5: on a link whose MSS splits the ring into more segments than lwIP's
+// send queue holds, each write still fits the queue, so a response larger
+// than the queue flows instead of being refused on every retry.
+TEST_F(LwipRawTransportTest, ASmallSegmentLinkCarriesAFullRing) {
+    const SmallSegmentLink link;
+    const Client& client = listen_and_connect();
+    ASSERT_EQ(events().connects.size(), 1U);
+    const ConnectionId id = events().connects.front();
+    const std::string payload(pico_http::TX_RING_CAPACITY, 'z');
+    const auto refusals_before = lwip_stats.tcp.memerr;
+
+    ASSERT_EQ(transport().send(id, bytes(payload)), payload.size());
+    for (int step = 0;
+         step < DELIVERY_STEPS && client.received.size() < payload.size();
+         ++step) {
+        advance(TIMER_STEP_MS);
+    }
+
+    ASSERT_EQ(client.received.size(), payload.size());
+    EXPECT_EQ(client.received, payload);
+    EXPECT_EQ(lwip_stats.tcp.memerr, refusals_before);
+}
+
+// AR-5: a stalled reader leaves lwIP's send queue full. The transport waits
+// for room instead of offering writes lwIP must refuse, so lwIP's allocation
+// failure counter stays a count of allocation failures, and the bytes flow
+// once the reader resumes.
+TEST_F(LwipRawTransportTest, AStalledReaderDrawsNoQueueRefusals) {
+    const SmallSegmentLink link;
+    Client& client = listen_and_connect();
+    ASSERT_EQ(events().connects.size(), 1U);
+    const ConnectionId id = events().connects.front();
+    const std::string payload(pico_http::TX_RING_CAPACITY, 'z');
+    client.holds_window = true;
+    const auto refusals_before = lwip_stats.tcp.memerr;
+
+    std::string accepted;
+    for (int step = 0; step < DELIVERY_STEPS; ++step) {
+        const std::size_t taken = transport().send(id, bytes(payload));
+        accepted.append(payload, 0, taken);
+        advance(TIMER_STEP_MS);
+    }
+    EXPECT_EQ(lwip_stats.tcp.memerr, refusals_before);
+
+    client.holds_window = false;
+    ASSERT_NE(client.pcb, nullptr);
+    tcp_recved(client.pcb, static_cast<std::uint16_t>(client.received.size()));
+    for (int step = 0;
+         step < DELIVERY_STEPS && client.received.size() < accepted.size();
+         ++step) {
+        advance(TIMER_STEP_MS);
+    }
+    ASSERT_EQ(client.received.size(), accepted.size());
+    EXPECT_EQ(client.received, accepted);
+    EXPECT_EQ(lwip_stats.tcp.memerr, refusals_before);
 }
 
 // AR-4: the peer closing ends the connection and invalidates its id.

@@ -44,10 +44,38 @@ static_assert(TX_RING_CAPACITY <= static_cast<std::size_t>(TCP_SND_BUF),
 // most one full RX buffer.
 static_assert(ADVERTISED_RX_WINDOW <= MAX_RECVED_CHUNK,
               "advertised window must fit a single uint16_t tcp_recved()");
+// flush_tx needs room for one new segment beside the pbuf that may extend
+// the last queued segment (AR-2).
+static_assert(static_cast<std::size_t>(TCP_SND_QUEUELEN) >= 3,
+              "TCP_SND_QUEUELEN must admit at least one zero-copy segment");
 
 namespace {
 
 constexpr std::uint8_t POLL_INTERVAL_TICKS = 4;  // lwIP poll ticks (~2 s)
+
+// Bytes one tcp_write() call may take without lwIP refusing it for queue
+// length. lwIP 2.2's tcp_write cuts new segments at the MSS or half the
+// peer's largest window, whichever is smaller, less the timestamp option. A
+// zero-copy write takes up to one pbuf to extend the last queued segment and
+// two for each new segment, and lwIP refuses a write whose pbufs would take
+// the connection past TCP_SND_QUEUELEN; it counts the refusal as tcp.memerr.
+std::size_t queue_room(const tcp_pcb* pcb) {
+    constexpr auto QUEUE_LIMIT = static_cast<std::size_t>(TCP_SND_QUEUELEN);
+    const std::size_t queued = tcp_sndqueuelen(pcb);
+    if (queued >= QUEUE_LIMIT) {
+        return 0;
+    }
+    const std::size_t new_segments = (QUEUE_LIMIT - queued - 1) / 2;
+    std::size_t segment = pcb->mss;
+    const std::size_t half_window = pcb->snd_wnd_max / 2U;
+    if (half_window != 0) {
+        segment = std::min(segment, half_window);
+    }
+    const std::size_t options = static_cast<std::size_t>(pcb->mss) -
+                                static_cast<std::size_t>(tcp_mss(pcb));
+    segment = segment > options ? segment - options : 0;
+    return new_segments * segment;
+}
 
 // All lock-hold samples are written on the serialised async context (AR-3).
 #ifndef NDEBUG
@@ -296,9 +324,10 @@ void LwipRawTransport::flush_tx(Slot& slot) {
     while (slot.tx.unsent() > 0) {
         const std::span<const std::uint8_t> chunk = slot.tx.peek();
         const std::size_t room =
-            std::min<std::size_t>(chunk.size(), tcp_sndbuf(pcb));
+            std::min({chunk.size(), static_cast<std::size_t>(tcp_sndbuf(pcb)),
+                      queue_room(pcb)});
         if (room == 0) {
-            break;  // lwIP send buffer full; resume on sent/poll
+            break;  // lwIP send buffer or queue full; resume on sent/poll
         }
         // No TCP_WRITE_FLAG_COPY: the TxRing keeps these bytes valid until the
         // peer acks them, so lwIP references ring memory directly.
