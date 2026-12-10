@@ -48,6 +48,10 @@ PR2_WITHIN_1MS_SHARE = 0.99
 PR5_MIN_SIZE = 16384
 # The serial-latency expectation is in ms (PR-4).
 PR4_MAX_CONNECT_P50_MS = 25.0
+# t12 limits the p90 of probe connect and response times beside a stalled
+# reader, in ms, over at least the minimum number of probes (AR-5).
+T12_PROBE_P90_LIMIT_MS = 500.0
+T12_MIN_PROBES = 10
 # Serial samples estimate p50.
 CHURN_LATENCY_SAMPLES = 200
 # Samples are shared across concurrent workers.
@@ -92,6 +96,12 @@ class Response:
         self.server_closed = server_closed
         # First-byte time is in seconds. None means unmeasured (PR-2).
         self.ttfb_s = ttfb_s
+        # one_shot sets the connect time in seconds and the connection tries
+        # of the attempt that answered, and the attempts it took. None means
+        # the response did not come through one_shot.
+        self.connect_s = None
+        self.connect_tries = None
+        self.attempts = None
 
 
 class HttpError(Exception):
@@ -121,9 +131,16 @@ def _is_transient(exc):
 def connect_with_retry(host, port, timeout, attempts=12, backoff=0.5,
                        max_backoff=2.0):
     """Open a TCP connection with bounded retries for transient errors."""
+    return _connect_counting_tries(host, port, timeout, attempts, backoff,
+                                   max_backoff)[0]
+
+
+def _connect_counting_tries(host, port, timeout, attempts=12, backoff=0.5,
+                            max_backoff=2.0):
+    """Return the connected socket and the connection tries it took."""
     delay = backoff
     last = None
-    for _ in range(attempts):
+    for tries in range(1, attempts + 1):
         try:
             sock = socket.create_connection((host, port), timeout=timeout)
             sock.settimeout(timeout)
@@ -134,7 +151,7 @@ def connect_with_retry(host, port, timeout, attempts=12, backoff=0.5,
             time.sleep(delay)
             delay = min(delay * 1.5, max_backoff)
         else:
-            return sock
+            return sock, tries
     raise last or OSError("connection failed")
 
 
@@ -145,7 +162,11 @@ class HttpConn:
         self.host = host
         self.port = port
         self.timeout = timeout
-        self.sock = connect_with_retry(host, port, timeout)
+        start = time.perf_counter()
+        self.sock, self.connect_tries = _connect_counting_tries(
+            host, port, timeout)
+        # Retries for transient errors count towards the connect time (t12).
+        self.connect_s = time.perf_counter() - start
         self.buf = b""
         self.closed = False
 
@@ -277,10 +298,10 @@ def one_shot(host, port, timeout, method, path, body=b"", extra_headers=None,
              attempts=4):
     """Retry a single exchange after connection errors or a mid-flight reset."""
     last = None
-    for _ in range(attempts):
+    for attempt in range(1, attempts + 1):
         conn = HttpConn(host, port, timeout)
         try:
-            return conn.request(method, path, body, extra_headers,
+            resp = conn.request(method, path, body, extra_headers,
                                 keep_alive=False)
         except HttpError as exc:
             last = exc
@@ -290,6 +311,11 @@ def one_shot(host, port, timeout, method, path, body=b"", extra_headers=None,
             if not _is_transient(exc):
                 raise
             time.sleep(0.5)
+        else:
+            resp.connect_s = conn.connect_s
+            resp.connect_tries = conn.connect_tries
+            resp.attempts = attempt
+            return resp
         finally:
             conn.close()
     raise last or HttpError("one_shot failed")
@@ -1304,13 +1330,15 @@ def t12_slow_reader(cfg):
 
     A stalled download must not degrade other clients and must be reclaimed
     by the write timeout (TR-4, AR-5). The disconnect counter avoids client
-    buffering and reads that reopen the window.
+    buffering and reads that reopen the window. The probe limits and counter
+    checks are stated in the AR-5 verification row.
     """
     limits = getattr(cfg, "limits", {}) or {}
     write_ms = limits.get("timeout_write_ms", 10000)
     write_s = write_ms / 1000.0
 
     reset_stats(cfg.host, cfg.port, cfg.timeout)
+    lwip_before = _safe_lwip(cfg).get("tcp")
     sock = connect_with_retry(cfg.host, cfg.port, cfg.timeout + write_s)
     # A small receive window makes the server stall before its write timeout
     # (TR-4).
@@ -1330,14 +1358,20 @@ def t12_slow_reader(cfg):
 
     stall_start = time.time()
     probe_ms = []
+    connect_ms = []
+    response_ms = []
     probe_failures = 0
     # A second client must remain served while the first is stalled.
     while time.time() - stall_start < write_s + 3.0:
         t0 = time.perf_counter()
         try:
             probe = one_shot(cfg.host, cfg.port, cfg.timeout, "GET", "/ping")
-            if probe.status == 200:
+            # A probe that needed a second connection was not served.
+            if (probe.status == 200 and probe.attempts == 1 and
+                    probe.connect_tries == 1):
                 probe_ms.append((time.perf_counter() - t0) * 1000.0)
+                connect_ms.append(probe.connect_s * 1000.0)
+                response_ms.append(probe.elapsed_s * 1000.0)
             else:
                 probe_failures += 1
         except (OSError, HttpError):
@@ -1345,10 +1379,21 @@ def t12_slow_reader(cfg):
         time.sleep(0.5)
     sock.close()
 
+    lwip_after = _safe_lwip(cfg).get("tcp")
     stats = _safe_stats(cfg) or {}
+    deltas = {}
+    for key in ("drop", "memerr"):
+        if lwip_before and lwip_after and key in lwip_before and key in lwip_after:
+            deltas[key] = lwip_after[key] - lwip_before[key]
+        else:
+            deltas[key] = None
     pct = percentiles(probe_ms)
-    isolation_ok = (bool(probe_ms) and probe_failures == 0 and
-                    pct.get("p99_ms", 1e9) < 500.0)
+    connect_pct = percentiles(connect_ms)
+    response_pct = percentiles(response_ms)
+    isolation_ok = (len(probe_ms) >= T12_MIN_PROBES and probe_failures == 0 and
+                    connect_pct.get("p90_ms", 1e9) < T12_PROBE_P90_LIMIT_MS and
+                    response_pct.get("p90_ms", 1e9) < T12_PROBE_P90_LIMIT_MS)
+    counters_ok = deltas["drop"] == 0 and deltas["memerr"] == 0
     tr4_fired = stats.get("disconnect_timeout_write", 0) >= 1
     return {
         "write_timeout_s": write_s,
@@ -1357,8 +1402,17 @@ def t12_slow_reader(cfg):
         "probe_failures": probe_failures,
         "probe_p50_ms": pct.get("p50_ms"),
         "probe_p99_ms": pct.get("p99_ms"),
+        "probe_connect": connect_pct,
+        "probe_response": response_pct,
+        "probe_ms": [round(v, 3) for v in probe_ms],
+        "probe_connect_ms": [round(v, 3) for v in connect_ms],
+        "probe_response_ms": [round(v, 3) for v in response_ms],
+        "min_probes": T12_MIN_PROBES,
+        "p90_limit_ms": T12_PROBE_P90_LIMIT_MS,
+        "tcp_drop_delta": deltas["drop"],
+        "tcp_memerr_delta": deltas["memerr"],
         "disconnect_timeout_write": stats.get("disconnect_timeout_write"),
-        "pass": bool(isolation_ok and tr4_fired),
+        "pass": bool(isolation_ok and counters_ok and tr4_fired),
     }
 
 
@@ -2407,8 +2461,14 @@ def print_table(results):
         elif key == "t12":
             print("  probes_served={probes_served} (p50={probe_p50_ms}ms "
                   "p99={probe_p99_ms}ms fail={probe_failures})  "
+                  "connect_p90={c}ms response_p90={r}ms "
+                  "(limit {p90_limit_ms}ms)  "
+                  "tcp_drop+={tcp_drop_delta} "
+                  "tcp_memerr+={tcp_memerr_delta}  "
                   "disconnect_timeout_write={disconnect_timeout_write}  "
-                  "pass={pass}".format(**data))
+                  "pass={pass}".format(
+                      c=data["probe_connect"].get("p90_ms"),
+                      r=data["probe_response"].get("p90_ms"), **data))
         elif key == "t13":
             print("  first={first_status} bit_exact={first_bit_exact}  "
                   "second={second_status} body_ok={second_body_ok}  "
