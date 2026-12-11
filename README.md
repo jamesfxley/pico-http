@@ -18,7 +18,7 @@ All public symbols live in `namespace pico_http` with headers under the
 include(FetchContent)
 FetchContent_Declare(pico_http
     GIT_REPOSITORY https://github.com/jamesfxley/pico-http.git
-    GIT_TAG v0.1.0)  # pin the release you build against
+    GIT_TAG v0.2.0)  # pin the release you build against
 set(PICO_HTTP_BUILD_FIRMWARE ON CACHE BOOL "")
 set(PICO_LWIPOPTS_TARGET app_lwipopts)  # the INTERFACE target carrying your lwipopts.h
 FetchContent_MakeAvailable(pico_http)

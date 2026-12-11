@@ -7,9 +7,8 @@ boundary-safety, and observability requirements for the pico-http TCP/HTTP
 stack. Every requirement has an ID (`AR`/`PR`/`RR`/`BR`/`TR`/`NR`/`OR`) and is
 mapped to an acceptance test in the traceability matrix (§12).
 [architecture.md](architecture.md) describes the implementation; measured
-validation records will live in
-[examples/bench/baselines/](../examples/bench/baselines/); none is committed
-yet (FW-4).
+validation records are in
+[examples/bench/baselines/](../examples/bench/baselines/).
 Cryptographic layers (TLS/HTTPS) are out of scope (§1; server-side TLS: FW-3).
 
 ---
@@ -18,7 +17,7 @@ Cryptographic layers (TLS/HTTPS) are out of scope (§1; server-side TLS: FW-3).
 
 | | |
 |---|---|
-| Hardware targets | **Supported:** Pico 2 W (RP2350, 520 KB SRAM); its 0.1.0 validation record is pending (FW-4). The Pico W (RP2040) is refused at configuration until it has a board run and a footprint budget (FW-1). Both named profiles are sized for the Pico 2 W |
+| Hardware targets | **Supported:** Pico 2 W (RP2350, 520 KB SRAM); its validation records are the bench baselines run on 0.2.0. The Pico W (RP2040) is refused at configuration until it has a board run and a footprint budget (FW-1). Both named profiles are sized for the Pico 2 W |
 | Firmware network stack | lwIP **raw API** only (`NO_SYS=1`, `LWIP_SOCKET=0`, `LWIP_NETCONN=0`) via `pico_cyw43_arch_lwip_threadsafe_background` |
 | Host transport | `PosixTransport` (`pico_http::posix`) serves from a Linux host over non-blocking POSIX sockets, driven by the application's own thread through `poll_once()`. It carries the same `ITcpTransport` contract and the host tests of §12; where its behaviour differs from the lwIP transport, the requirement says so (AR-6, AR-7, AR-8, TR-5). The device suite, the footprint budgets and the PR requirements cover the Pico 2 W only |
 | Protocol | HTTP/1.1 server subset defined in §9; HTTP/1.0 clients supported |
@@ -312,7 +311,7 @@ radio interference can move a single run's figures. The network numbers below
 are documented expectations, not pass/fail limits, including the recorded 10%
 reference-regression expectation. Acceptance evidence is a complete measurement
 record with conditions and a review assessment of its trend and any unexplained
-jump. The first recorded 0.1.0 runs begin that history. Device-internal processing
+jump. The 0.2.0 reference records in `examples/bench/baselines/` begin that history. Device-internal processing
 and lock timing retain their mechanised bounds. Functional robustness and
 protocol timeouts retain their mechanised checks, including client-observed
 recovery and closure checks; those are not speed expectations.

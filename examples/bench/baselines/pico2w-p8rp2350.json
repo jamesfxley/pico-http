@@ -1,0 +1,790 @@
+{
+  "timestamp": "2026-12-10T22:07:19+00:00",
+  "host": "<bench-host>",
+  "port": 80,
+  "info": {
+    "version": "0.2.0",
+    "board": "pico2_w",
+    "profile": "p8-rp2350",
+    "build_type": "Release",
+    "tx_ring_capacity": 5840,
+    "max_connections": 8,
+    "memp_num_tcp_pcb": 12,
+    "tcp_rto_ms": 1000,
+    "keep_alive_enabled": true,
+    "keep_alive_idle_timeout_s": 15,
+    "keep_alive_max_requests": 16,
+    "payload_max_bytes": 262144,
+    "wifi_pm": 16
+  },
+  "conditions": {
+    "build_type": "Release",
+    "profile": "p8-rp2350",
+    "board": "pico2_w",
+    "wifi_pm": 16
+  },
+  "results": {
+    "t1": {
+      "n": 500,
+      "warmup": 50,
+      "rps": 133.8,
+      "min_ms": 5.102,
+      "p50_ms": 6.115,
+      "p90_ms": 9.16,
+      "p99_ms": 15.836,
+      "max_ms": 18.462,
+      "ttfb": {
+        "min_ms": 5.077,
+        "p50_ms": 6.072,
+        "p90_ms": 9.111,
+        "p99_ms": 15.788,
+        "max_ms": 18.437
+      },
+      "internal": {
+        "receive_samples": 501,
+        "receive_within_1ms": 501,
+        "receive_max_us": 721,
+        "target_share": 0.99,
+        "receive_total_within_1ms": 501,
+        "receive_total_max_us": 949
+      },
+      "pass": true
+    },
+    "t2": {
+      "workers": 8,
+      "connections": 1600,
+      "interval_s": 7.4,
+      "device_accepts_per_s": 216.2,
+      "target_accepts_per_s": 150.0,
+      "client_completions_per_s": 216.2,
+      "client_stalls": 13,
+      "client_stall_s": 13.11,
+      "slot_refusals": 0,
+      "latency_samples": 200,
+      "warmup": 50,
+      "failures": 0,
+      "target_p50_ms": 25.0,
+      "min_ms": 5.57,
+      "p50_ms": 6.841,
+      "p90_ms": 9.32,
+      "p99_ms": 15.392,
+      "max_ms": 15.813,
+      "pass": true
+    },
+    "t3": {
+      "per_size": [
+        {
+          "size": 1024,
+          "reps": 20,
+          "complete": 20,
+          "received_min": 1024,
+          "kbps_avg": 137.7,
+          "kbps_median": 135.0,
+          "kbps_p10": 122.9,
+          "kbps_min": 107.8,
+          "truncated": false,
+          "backpressure_events": 0
+        },
+        {
+          "size": 2048,
+          "reps": 20,
+          "complete": 20,
+          "received_min": 2048,
+          "kbps_avg": 276.5,
+          "kbps_median": 280.4,
+          "kbps_p10": 236.7,
+          "kbps_min": 194.7,
+          "truncated": false,
+          "backpressure_events": 0
+        },
+        {
+          "size": 4096,
+          "reps": 20,
+          "complete": 20,
+          "received_min": 4096,
+          "kbps_avg": 489.4,
+          "kbps_median": 504.5,
+          "kbps_p10": 277.5,
+          "kbps_min": 259.6,
+          "truncated": false,
+          "backpressure_events": 0
+        },
+        {
+          "size": 8192,
+          "reps": 20,
+          "complete": 20,
+          "received_min": 8192,
+          "kbps_avg": 548.7,
+          "kbps_median": 570.9,
+          "kbps_p10": 400.2,
+          "kbps_min": 389.7,
+          "truncated": false,
+          "backpressure_events": 42
+        },
+        {
+          "size": 12288,
+          "reps": 20,
+          "complete": 20,
+          "received_min": 12288,
+          "kbps_avg": 620.0,
+          "kbps_median": 636.6,
+          "kbps_p10": 430.8,
+          "kbps_min": 413.5,
+          "truncated": false,
+          "backpressure_events": 68
+        },
+        {
+          "size": 16384,
+          "reps": 20,
+          "complete": 20,
+          "received_min": 16384,
+          "kbps_avg": 692.9,
+          "kbps_median": 716.0,
+          "kbps_p10": 534.4,
+          "kbps_min": 534.2,
+          "truncated": false,
+          "backpressure_events": 102
+        },
+        {
+          "size": 20480,
+          "reps": 20,
+          "complete": 20,
+          "received_min": 20480,
+          "kbps_avg": 752.3,
+          "kbps_median": 794.1,
+          "kbps_p10": 612.0,
+          "kbps_min": 604.6,
+          "truncated": false,
+          "backpressure_events": 116
+        },
+        {
+          "size": 24576,
+          "reps": 20,
+          "complete": 20,
+          "received_min": 24576,
+          "kbps_avg": 732.9,
+          "kbps_median": 752.3,
+          "kbps_p10": 570.2,
+          "kbps_min": 495.1,
+          "truncated": false,
+          "backpressure_events": 155
+        },
+        {
+          "size": 32768,
+          "reps": 20,
+          "complete": 20,
+          "received_min": 32768,
+          "kbps_avg": 786.3,
+          "kbps_median": 785.7,
+          "kbps_p10": 699.7,
+          "kbps_min": 693.8,
+          "truncated": false,
+          "backpressure_events": 194
+        }
+      ],
+      "max_reliable_size": 32768,
+      "target_kbps": 400.0,
+      "judged_from_size": 16384,
+      "judged_percentile": 10,
+      "pass": true
+    },
+    "t4": {
+      "per_size": [
+        {
+          "size": 256,
+          "status": 200,
+          "checksum_ok": true,
+          "kbps": 45.4
+        },
+        {
+          "size": 1024,
+          "status": 200,
+          "checksum_ok": true,
+          "kbps": 147.3
+        },
+        {
+          "size": 2048,
+          "status": 200,
+          "checksum_ok": true,
+          "kbps": 162.8
+        },
+        {
+          "size": 2700,
+          "status": 200,
+          "checksum_ok": true,
+          "kbps": 448.7
+        },
+        {
+          "size": 4096,
+          "status": 200,
+          "checksum_ok": true,
+          "kbps": 259.9
+        }
+      ],
+      "max_reliable_upload": 4096
+    },
+    "t5": {
+      "per_n": [
+        {
+          "n": 1,
+          "completed": 405,
+          "rps": 134.8,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 2,
+          "completed": 793,
+          "rps": 263.7,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 3,
+          "completed": 1160,
+          "rps": 384.8,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 4,
+          "completed": 1555,
+          "rps": 516.7,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 5,
+          "completed": 1885,
+          "rps": 625.0,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 6,
+          "completed": 1899,
+          "rps": 630.2,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 7,
+          "completed": 1975,
+          "rps": 655.4,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 8,
+          "completed": 2197,
+          "rps": 727.6,
+          "worker_failures": 0,
+          "refusals_slot_full_delta": 0
+        },
+        {
+          "n": 9,
+          "completed": 2169,
+          "rps": 718.2,
+          "worker_failures": 1,
+          "refusals_slot_full_delta": 1
+        }
+      ],
+      "connection_cap": 8,
+      "rps_at_cap": 727.6,
+      "target_rps_at_cap": 250.0,
+      "workload_ok": true,
+      "refusals_over_cap": 1,
+      "rr3_pass": true,
+      "lock_hold_samples": 0,
+      "lock_hold_max_us": 0,
+      "lock_hold_p99_within_500us": false,
+      "ar3_measured": false,
+      "ar3_pass": null,
+      "pass": true
+    },
+    "t6": {
+      "max_requests_observed": 16,
+      "keep_alive_header_seen": true,
+      "close_header_on_last": true,
+      "closed_after_limit": true,
+      "reuse_attempts": 120,
+      "reuses_honoured": 120,
+      "premature_closes": 0,
+      "reuse_rate": 1.0,
+      "target_reuse_rate": 0.99,
+      "pass": true
+    },
+    "t8": {
+      "n": 100,
+      "rst_failures": 0,
+      "max_connections": 8,
+      "fresh_connections_ok": 8,
+      "disconnect_peer_reset": 100,
+      "expected_resets": 100,
+      "resets_ok": true,
+      "active_connections_after_burst": 1,
+      "active_connections_final": 1,
+      "pass": true
+    },
+    "t9": {
+      "header_timeout_s": 5.0,
+      "closed_at_s": 5.59,
+      "served_during": 6,
+      "disconnect_timeout_header": 1,
+      "pass": true
+    },
+    "t10": {
+      "cases": [
+        {
+          "case": "414_long_uri",
+          "status": 414,
+          "expect": 414,
+          "close": true,
+          "ok": true
+        },
+        {
+          "case": "431_many_headers",
+          "status": 431,
+          "expect": 431,
+          "close": true,
+          "ok": true
+        },
+        {
+          "case": "413_big_body",
+          "status": 413,
+          "expect": 413,
+          "close": true,
+          "ok": true
+        },
+        {
+          "case": "505_unsupported_version",
+          "status": 505,
+          "expect": 505,
+          "close": true,
+          "ok": true
+        },
+        {
+          "case": "400_dup_content_length",
+          "status": 400,
+          "expect": 400,
+          "close": true,
+          "ok": true
+        },
+        {
+          "case": "501_te_gzip",
+          "status": 501,
+          "expect": 501,
+          "close": true,
+          "ok": true
+        },
+        {
+          "case": "501_te_stacked",
+          "status": 501,
+          "expect": 501,
+          "close": true,
+          "ok": true
+        },
+        {
+          "case": "400_te_http10",
+          "status": 400,
+          "expect": 400,
+          "close": true,
+          "ok": true
+        },
+        {
+          "case": "417_unknown_expect",
+          "status": 417,
+          "expect": 417,
+          "close": true,
+          "ok": true
+        },
+        {
+          "case": "200_leading_crlf",
+          "status": 200,
+          "expect": 200,
+          "close": true,
+          "ok": true
+        },
+        {
+          "case": "head_of_get_no_body",
+          "status": 200,
+          "expect": 200,
+          "ok": true
+        },
+        {
+          "case": "200_chunked_decoded",
+          "status": 200,
+          "expect": 200,
+          "echo": {
+            "received": 319,
+            "checksum": 37886
+          },
+          "ok": true
+        },
+        {
+          "case": "200_chunked_ext_trailer",
+          "status": 200,
+          "expect": 200,
+          "echo": {
+            "received": 9,
+            "checksum": 956
+          },
+          "ok": true
+        },
+        {
+          "case": "413_chunked_oversize",
+          "status": 413,
+          "expect": 413,
+          "close": true,
+          "ok": true
+        },
+        {
+          "case": "100_continue_then_200",
+          "status": 200,
+          "expect": 200,
+          "interim": 100,
+          "echo": {
+            "received": 64,
+            "checksum": 7744
+          },
+          "ok": true
+        },
+        {
+          "case": "413_expect_oversize",
+          "status": 413,
+          "expect": 413,
+          "close": true,
+          "ok": true
+        }
+      ],
+      "pass": true
+    },
+    "t11": {
+      "size": 262144,
+      "status": 200,
+      "received": 262144,
+      "bit_exact": true,
+      "backpressure_events": 49,
+      "writer_resumed": true,
+      "pass": true
+    },
+    "t12": {
+      "write_timeout_s": 10.0,
+      "primed_bytes": 2048,
+      "probes_served": 26,
+      "probe_failures": 0,
+      "probe_p50_ms": 14.154,
+      "probe_p99_ms": 21.008,
+      "probe_connect": {
+        "min_ms": 5.071,
+        "p50_ms": 6.577,
+        "p90_ms": 7.958,
+        "p99_ms": 12.924,
+        "max_ms": 12.924
+      },
+      "probe_response": {
+        "min_ms": 5.874,
+        "p50_ms": 7.017,
+        "p90_ms": 8.127,
+        "p99_ms": 13.397,
+        "max_ms": 13.397
+      },
+      "probe_ms": [
+        13.653,
+        12.458,
+        13.314,
+        14.405,
+        12.456,
+        11.391,
+        13.021,
+        13.531,
+        14.55,
+        13.907,
+        14.555,
+        15.521,
+        13.152,
+        16.34,
+        13.783,
+        15.633,
+        12.423,
+        14.21,
+        17.728,
+        16.664,
+        15.013,
+        14.733,
+        12.648,
+        14.154,
+        20.831,
+        21.008
+      ],
+      "probe_connect_ms": [
+        7.328,
+        5.45,
+        6.577,
+        5.519,
+        5.643,
+        5.34,
+        6.383,
+        6.441,
+        7.342,
+        6.957,
+        7.222,
+        7.894,
+        5.071,
+        7.958,
+        6.327,
+        7.314,
+        6.118,
+        7.126,
+        10.503,
+        8.346,
+        7.084,
+        6.406,
+        5.963,
+        5.932,
+        7.244,
+        12.924
+      ],
+      "probe_response_ms": [
+        6.196,
+        6.811,
+        6.613,
+        8.812,
+        6.577,
+        5.874,
+        6.48,
+        6.835,
+        6.99,
+        6.777,
+        7.179,
+        7.427,
+        7.999,
+        8.197,
+        7.268,
+        8.127,
+        6.106,
+        6.922,
+        7.017,
+        8.119,
+        7.727,
+        8.055,
+        6.627,
+        8.009,
+        13.397,
+        7.781
+      ],
+      "min_probes": 10,
+      "p90_limit_ms": 500.0,
+      "tcp_drop_delta": 0,
+      "tcp_memerr_delta": 0,
+      "disconnect_timeout_write": 1,
+      "pass": true
+    },
+    "t13": {
+      "size": 65536,
+      "first_status": 200,
+      "first_bit_exact": true,
+      "second_status": 200,
+      "second_body_ok": true,
+      "rx_window_throttle_events": 1,
+      "rx_overflow_drops": 0,
+      "pass": true
+    },
+    "t15": {
+      "post_init_heap_growth_bytes": 0,
+      "pass": true
+    },
+    "t16": {
+      "per_size": [
+        {
+          "size": 1024,
+          "status": 200,
+          "transfer_encoding_chunked": true,
+          "content_length_absent": true,
+          "received": 1024,
+          "bit_exact": true,
+          "backpressure_events": 0,
+          "pass": true
+        },
+        {
+          "size": 65536,
+          "status": 200,
+          "transfer_encoding_chunked": true,
+          "content_length_absent": true,
+          "received": 65536,
+          "bit_exact": true,
+          "backpressure_events": 20,
+          "pass": true
+        },
+        {
+          "size": 262144,
+          "status": 200,
+          "transfer_encoding_chunked": true,
+          "content_length_absent": true,
+          "received": 262144,
+          "bit_exact": true,
+          "backpressure_events": 74,
+          "pass": true
+        }
+      ],
+      "keep_alive_after_chunked": true,
+      "pass": true
+    },
+    "t19": {
+      "burn_ms": 10,
+      "synchronous": {
+        "ping": {
+          "min_ms": 5.302,
+          "p50_ms": 6.601,
+          "p90_ms": 12.798,
+          "p99_ms": 17.662,
+          "max_ms": 21.907
+        },
+        "heavy_requests": 25,
+        "heavy": {
+          "min_ms": 15.107,
+          "p50_ms": 17.049,
+          "p90_ms": 19.111,
+          "p99_ms": 22.544,
+          "max_ms": 22.544
+        },
+        "heavy_errors": []
+      },
+      "deferred": {
+        "ping": {
+          "min_ms": 4.289,
+          "p50_ms": 6.119,
+          "p90_ms": 7.899,
+          "p99_ms": 16.735,
+          "max_ms": 17.929
+        },
+        "heavy_requests": 25,
+        "heavy": {
+          "min_ms": 16.253,
+          "p50_ms": 17.453,
+          "p90_ms": 21.066,
+          "p99_ms": 23.925,
+          "max_ms": 23.925
+        },
+        "heavy_errors": []
+      },
+      "ping_p99_improvement_pct": 5.2,
+      "sync_heavy_requests": 25,
+      "deferred_heavy_requests": 25,
+      "offered_load_ratio": 1.0,
+      "load_matched": true,
+      "pr1_p99_ceiling_ms": 40.0,
+      "pending_dispatches": 25,
+      "deferrals_refused": 0,
+      "pending_high_watermark": 1,
+      "pending_responses_held": 0,
+      "pending_responses_stranded": 0,
+      "disconnect_timeout_handler": 0,
+      "pass": true
+    },
+    "t20": {
+      "test": "t20",
+      "pass": true,
+      "lwip_alloc_failures": {
+        "mem.err": 0,
+        "pbuf_pool.err": 0,
+        "pbuf_ref.err": 0,
+        "tcp_seg.err": 0,
+        "tcp.memerr": 0
+      },
+      "connections": 8,
+      "size": 65536,
+      "complete": 8,
+      "wall_s": 0.997,
+      "aggregate_kbps": 513.3,
+      "stall_free_kbps": 1297.7,
+      "stalled_connections": 2,
+      "worst_gap_s": 0.908,
+      "gap_ceiling_s": 2.25,
+      "tcp_rto_ms": 1000,
+      "segment_delivery_s": 0.25,
+      "target_kbps": 600.0
+    },
+    "t22": {
+      "connections": 8,
+      "download_bytes": 65536,
+      "pipelined_pings": 14,
+      "pipelined_bytes": 8204,
+      "errors": [],
+      "error_count": 0,
+      "rx_overflow_drops": 0,
+      "rx_window_throttle_events": 33,
+      "pbuf_pool_max_since_boot": 2,
+      "pbuf_pool_avail": 40,
+      "pbuf_pool_errors": 0,
+      "lwip_alloc_failures": {
+        "mem.err": 0,
+        "pbuf_pool.err": 0,
+        "pbuf_ref.err": 0,
+        "tcp_seg.err": 0,
+        "tcp.memerr": 0
+      },
+      "responsive": true,
+      "pass": true
+    }
+  },
+  "rf_health": {
+    "before": {
+      "samples": 15,
+      "errors": 0,
+      "min_ms": 5.076,
+      "p50_ms": 5.218,
+      "max_ms": 10.324
+    },
+    "after": {
+      "samples": 15,
+      "errors": 0,
+      "min_ms": 4.581,
+      "p50_ms": 5.1,
+      "max_ms": 10.847
+    }
+  },
+  "history_comparison": {
+    "file": "pico2w-p8rp2350.json",
+    "unavailable": "[Errno 2] No such file or directory: '/workspaces/pico-http/examples/bench/baselines/pico2w-p8rp2350.json'"
+  },
+  "lwip_stats_end": {
+    "mem": {
+      "avail": 28208,
+      "used": 0,
+      "max": 2112,
+      "err": 0
+    },
+    "pbuf_pool": {
+      "avail": 40,
+      "used": 2,
+      "max": 2,
+      "err": 0
+    },
+    "tcp_seg": {
+      "avail": 144,
+      "used": 0,
+      "max": 26,
+      "err": 0
+    },
+    "tcp_pcb": {
+      "avail": 12,
+      "used": 7,
+      "max": 12,
+      "err": 0
+    },
+    "pbuf_ref": {
+      "avail": 192,
+      "used": 0,
+      "max": 24,
+      "err": 0
+    },
+    "tcp": {
+      "xmit": 30895,
+      "recv": 35834,
+      "drop": 0,
+      "memerr": 0,
+      "err": 0
+    }
+  }
+}

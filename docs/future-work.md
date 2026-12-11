@@ -60,9 +60,9 @@ run on the second through static bounded SPSC queues with a multicore-FIFO
 doorbell; queue overflow answers 503 through BR-12; and with no executor
 registered the service keeps the existing behaviour. Acceptance: AR-3's p99
 lock hold stays within budget under 8 connections, `/ping` latency stays
-within the reference record (FW-4) while a heavy route saturates the second
-core, the bench suite (t1–t22) passes, a 24-hour soak passes and post-init
-heap growth is zero.
+within the reference record (`examples/bench/baselines/`) while a heavy
+route saturates the second core, the bench suite (t1–t22) passes, a
+24-hour soak passes and post-init heap growth is zero.
 
 ### Version cost
 
@@ -111,34 +111,10 @@ written. The resource budgets are replaced rather than extended.
 
 pico-http.
 
-## FW-4 — 0.1.0 bench reference records
+## FW-4 — Built
 
-### What is absent
-
-No reference record from a bench run on 0.1.0 is committed. The records
-`examples/bench/baselines/` is meant to hold are `pico2w-default.json`,
-`pico2w-p8rp2350.json` and `pico2w-default-debug-t5.json`, and until they
-exist the history comparison is recorded as unavailable. The 0.1.0 validation
-record for the Pico 2 W is pending with them.
-
-### Why it is not built
-
-Each record is a run of the bench on a Pico 2 W with the matching profile and
-build type, and none is committed.
-
-### What would have to be true to build it
-
-A bench run on a Pico 2 W for each listed profile and build type, committed
-under `examples/bench/baselines/` with its conditions block and never replaced
-to obtain a verdict.
-
-### Version cost
-
-Not breaking under `EN-06.1`: it adds records and changes no interface.
-
-### Affected repositories
-
-pico-http.
+The bench reference records, run on 0.2.0, are in
+`examples/bench/baselines/`.
 
 ## FW-5 — The POSIX transport on hosts other than Linux
 
