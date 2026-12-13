@@ -14,7 +14,7 @@ pico_set_program_version(pico_http_bench "${PROJECT_VERSION}")
 pico_enable_stdio_usb(pico_http_bench 1)
 pico_enable_stdio_uart(pico_http_bench 0)
 
-# CMake supplies profile and build-type identity to the image (OR-4).
+# CMake supplies profile and build-type identity to the image (emb_http:OR-4).
 if(PICO_HTTP_PROFILE STREQUAL "")
     set(PICO_HTTP_BENCH_PROFILE_NAME "default")
 else()
@@ -32,7 +32,9 @@ target_compile_definitions(pico_http_bench PRIVATE
 
 target_link_libraries(pico_http_bench PRIVATE
     pico_http_strict
-    pico_http::core
+    pico_http::lwip_pico_cyw43
+    emb_http::bench
+    emb_http::core
     pico_logging::core
     emb_util::core
     pico_stdlib

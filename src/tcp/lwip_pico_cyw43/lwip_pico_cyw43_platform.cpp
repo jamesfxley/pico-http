@@ -58,14 +58,14 @@ void LwipPicoCyw43Platform::start_scheduling(ILwipPlatformEvents& events,
     scan_interval_ms_ = scan_interval_ms;
 
     // Scan deadlines on the async context at the requested interval
-    // (TR-1..TR-5).
+    // (emb_http:TR-1..emb_http:TR-5).
     timeout_worker_.do_work = timeout_worker_entry;
     timeout_worker_.user_data = this;
     async_context_add_at_time_worker_in_ms(cyw43_arch_async_context(),
                                            &timeout_worker_, scan_interval_ms_);
 
     // Pending work runs on the next async-context turn without waiting for
-    // the timed scan (AR-9).
+    // the timed scan (emb_http:AR-9).
     completion_worker_.do_work = completion_worker_entry;
     completion_worker_.user_data = this;
     async_context_add_when_pending_worker(cyw43_arch_async_context(),

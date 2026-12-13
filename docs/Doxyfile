@@ -5,14 +5,8 @@
 @INCLUDE      = Doxyfile.base
 
 PROJECT_NAME  = pico-http
-PROJECT_BRIEF = "HTTP/1.1 server for the Raspberry Pi Pico 2 W"
-INPUT         = src/include \
-                src/config/include \
-                src/http/include \
-                src/tcp/include \
-                src/util/include \
-                src/testing/include \
-                src/tcp/lwip_pico_cyw43/include \
+PROJECT_BRIEF = "lwIP and POSIX transports for emb-http on the Raspberry Pi Pico 2 W"
+INPUT         = src/tcp/lwip_pico_cyw43/include \
                 src/tcp/lwip_raw/include \
                 src/tcp/posix/include \
                 src/lwipopts/include \

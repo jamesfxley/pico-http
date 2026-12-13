@@ -17,6 +17,6 @@ target_include_directories(pico_http_lwipopts_fallback INTERFACE
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
-# The reference header reads the profile macro carried by pico_http::config.
+# The reference header reads the profile macro carried by emb_http::config.
 # Applications copying it supply their own values.
-target_link_libraries(pico_http_lwipopts_fallback INTERFACE pico_http::config)
+target_link_libraries(pico_http_lwipopts_fallback INTERFACE emb_http::config)

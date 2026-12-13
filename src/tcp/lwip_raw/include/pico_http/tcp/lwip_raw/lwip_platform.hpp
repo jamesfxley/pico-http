@@ -5,9 +5,9 @@
 
 /// \file lwip_platform.hpp
 /// The services LwipRawTransport takes from its platform: the lwIP lock, two
-/// clocks, a periodic scan, and the completion path (AR-3, AR-9). The
-/// interface names no SDK or RTOS type, so a port implements it for its own
-/// scheduler.
+/// clocks, a periodic scan, and the completion path (emb_http:AR-3,
+/// emb_http:AR-9). The interface names no SDK or RTOS type, so a port
+/// implements it for its own scheduler.
 
 namespace pico_http {
 
@@ -23,10 +23,10 @@ class ILwipPlatformEvents {
     ILwipPlatformEvents(ILwipPlatformEvents&&) = delete;
     ILwipPlatformEvents& operator=(ILwipPlatformEvents&&) = delete;
 
-    /// Expire deadlines that have passed (TR-1..TR-5).
+    /// Expire deadlines that have passed (emb_http:TR-1..emb_http:TR-5).
     virtual void run_timeout_scan() = 0;
     /// Deliver the completions signalled through
-    /// ILwipPlatform::signal_completion() (AR-9).
+    /// ILwipPlatform::signal_completion() (emb_http:AR-9).
     virtual void run_completions() = 0;
 };
 
@@ -65,10 +65,11 @@ class ILwipPlatform {
     virtual void stop_scheduling() = 0;
 
     /// Request a run_completions() call. Safe from any context, including an
-    /// ISR; it does not block and makes no lwIP call (AR-9).
+    /// ISR; it does not block and makes no lwIP call (emb_http:AR-9).
     virtual void signal_completion() = 0;
     /// Take the lock guarding completion records. It is valid for the
-    /// platform's lifetime and does not depend on start_scheduling() (AR-3).
+    /// platform's lifetime and does not depend on start_scheduling()
+    /// (emb_http:AR-3).
     virtual void lock_completions() = 0;
     /// Release the lock taken by lock_completions().
     virtual void unlock_completions() = 0;

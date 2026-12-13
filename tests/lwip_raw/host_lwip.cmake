@@ -57,5 +57,5 @@ function(pico_http_add_host_lwip target lwip_dir)
     endif()
 
     # The profile definitions select the window and pool sizes.
-    target_link_libraries(${target} PUBLIC pico_http::config)
+    target_link_libraries(${target} PUBLIC emb_http::config)
 endfunction()

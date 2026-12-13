@@ -7,9 +7,9 @@
 // PBUF_POOL_BUFSIZE's default expands to PBUF_IP_HLEN and PBUF_TRANSPORT_HLEN,
 // which this header provides; misc-include-cleaner does not count a use inside
 // another macro's expansion.
+#include "emb_http/config/sizing.hpp"
 #include "lwip/pbuf.h"  // IWYU pragma: keep
 #include "lwipopts.h"
-#include "pico_http/config/sizing.hpp"
 
 /// \file lwipopts_assertions.hpp
 /// Assertions for application-owned lwIP options (AR-10). This header must
@@ -60,20 +60,21 @@ static_assert(pico_http::lwipopts::LWIP_SOCKET_VALUE == 0,
               "pico-http does not use the socket API; enabling it costs flash "
               "and a thread this image does not have");
 
-// NOCOPY output needs PBUF_ROM headers for every queued ring fragment (AR-2).
-// TCP_SND_QUEUELEN bounds how many pbufs a connection may queue.
+// NOCOPY output needs PBUF_ROM headers for every queued ring fragment
+// (emb_http:AR-2). TCP_SND_QUEUELEN bounds how many pbufs a connection may
+// queue.
 static_assert(pico_http::lwipopts::LWIP_NETIF_TX_SINGLE_PBUF_VALUE == 0,
-              "pico-http's transmit path is zero-copy (AR-2): "
+              "pico-http's transmit path is zero-copy (emb_http:AR-2): "
               "LWIP_NETIF_TX_SINGLE_PBUF=1 makes tcp_write copy every sent "
               "byte into lwIP's heap");
 static_assert(pico_http::lwipopts::MEMP_NUM_PBUF_VALUE >=
-                  pico_http::MAX_CONNECTIONS *
+                  emb_http::MAX_CONNECTIONS *
                       pico_http::lwipopts::TCP_SND_QUEUELEN_VALUE,
               "MEMP_NUM_PBUF must cover MAX_CONNECTIONS x TCP_SND_QUEUELEN "
               "PBUF_ROM headers for the zero-copy transmit path");
 // The transport sizes each write to whole new segments of two pbufs, keeping
 // one pbuf back for extending the last queued segment. Below three the
-// transport sizes no write, so a response never starts (AR-5).
+// transport sizes no write, so a response never starts (AR-15).
 static_assert(pico_http::lwipopts::TCP_SND_QUEUELEN_VALUE >= 3,
               "TCP_SND_QUEUELEN must leave room for one two-pbuf segment "
               "beside the pbuf the transport keeps back");
@@ -87,7 +88,7 @@ static_assert(pico_http::lwipopts::TCP_QUEUE_OOSEQ_VALUE == 0 ||
 
 // The PCB pool has to cover MAX_CONNECTIONS. TIME_WAIT needs extra headroom.
 static_assert(pico_http::lwipopts::MEMP_NUM_TCP_PCB_VALUE >=
-                  static_cast<int>(pico_http::MAX_CONNECTIONS),
+                  static_cast<int>(emb_http::MAX_CONNECTIONS),
               "MEMP_NUM_TCP_PCB must cover MAX_CONNECTIONS, or accept() "
               "starves before the service reaches its own limit");
 static_assert(pico_http::lwipopts::MEMP_NUM_TCP_PCB_LISTEN_VALUE >= 1,
@@ -98,5 +99,5 @@ static_assert(pico_http::lwipopts::MEMP_NUM_TCP_PCB_LISTEN_VALUE >= 1,
 static_assert(
     pico_http::lwipopts::PBUF_POOL_SIZE_VALUE *
             pico_http::lwipopts::PBUF_POOL_BUFSIZE_VALUE >=
-        pico_http::MAX_CONNECTIONS * pico_http::lwipopts::TCP_WND_VALUE,
+        emb_http::MAX_CONNECTIONS * pico_http::lwipopts::TCP_WND_VALUE,
     "PBUF_POOL_SIZE must back MAX_CONNECTIONS x TCP_WND of advertised window");

@@ -24,12 +24,12 @@
 #include <string_view>
 #include <vector>
 
+#include "emb_http/config/sizing.hpp"
+#include "emb_http/tcp/connection_id.hpp"
+#include "emb_http/tcp/tcp_transport.hpp"
 #include "emb_util/bytes/as_bytes.hpp"
 #include "lwipopts.h"
-#include "pico_http/config/sizing.hpp"
-#include "pico_http/tcp/connection_id.hpp"
 #include "pico_http/tcp/lwip_raw/lwip_platform.hpp"
-#include "pico_http/tcp/tcp_transport.hpp"
 
 /// \file lwip_raw_transport_test.cpp
 /// LwipRawTransport over lwIP's loopback interface, with a fake platform and a
@@ -37,10 +37,11 @@
 /// so every case is deterministic. The device suite covers the Pico glue and
 /// the CYW43 path; these cases cover the generic transport.
 ///
-/// Requirement IDs refer to docs/technical-specification.md: AR-3 lock
-/// discipline, AR-4 stale ids, AR-5 backpressure, AR-6 receive window, AR-9
-/// completion, BR-6 and RR-3 refusal, PR-2 receive timing, TR-1 header
-/// timeout, TR-5 drain linger.
+/// Requirement IDs refer to docs/technical-specification.md: emb_http:AR-3 lock
+/// discipline, emb_http:AR-4 stale ids, emb_http:AR-5 backpressure,
+/// AR-15 write sizing, AR-16 receive window, emb_http:AR-9 completion,
+/// emb_http:BR-6 and emb_http:RR-3 refusal, emb_http:PR-2 receive timing,
+/// emb_http:TR-1 header timeout, emb_http:TR-5 drain linger.
 
 // The clock lwIP and the fake platform share. lwIP's NO_SYS port asks the
 // application for it. Both functions are declared by lwIP's headers.
@@ -64,13 +65,13 @@ extern "C" unsigned int lwip_port_rand(void) {
 
 namespace {
 
-using pico_http::DisconnectReason;
+using emb_http::DisconnectReason;
+using emb_http::ITransportEvents;
+using emb_http::TimeoutKind;
+using emb_http::tcp::ConnectionId;
 using pico_http::ILwipPlatform;
 using pico_http::ILwipPlatformEvents;
-using pico_http::ITransportEvents;
 using pico_http::LwipRawTransport;
-using pico_http::TimeoutKind;
-using pico_http::tcp::ConnectionId;
 
 constexpr std::uint16_t PORT = 8080;
 // lwIP's slow and fast timers run every 250 ms and 500 ms.
@@ -420,12 +421,12 @@ class LwipRawTransportTest : public ::testing::Test {
         settle();
     }
 
-    // AR-5: sends a full ring to the first connection's client and requires
-    // every byte to arrive with no queue-length refusal in lwIP.
+    // AR-15: sends a full ring to the first connection's client and
+    // requires every byte to arrive with no queue-length refusal in lwIP.
     void expect_ring_delivered(const Client& client) {
         ASSERT_EQ(events().connects.size(), 1U);
         const ConnectionId id = events().connects.front();
-        const std::string payload(pico_http::TX_RING_CAPACITY, 'z');
+        const std::string payload(emb_http::TX_RING_CAPACITY, 'z');
         const auto refusals_before = lwip_stats.tcp.memerr;
 
         ASSERT_EQ(transport().send(id, bytes(payload)), payload.size());
@@ -440,13 +441,13 @@ class LwipRawTransportTest : public ::testing::Test {
         EXPECT_EQ(lwip_stats.tcp.memerr, refusals_before);
     }
 
-    // AR-5: offers sends to a client that stops reading, so lwIP's send queue
-    // fills, then lets it read again. Requires no queue-length refusal in
-    // lwIP and every accepted byte to arrive.
+    // AR-15: offers sends to a client that stops reading, so lwIP's
+    // send queue fills, then lets it read again. Requires no queue-length
+    // refusal in lwIP and every accepted byte to arrive.
     void expect_stalled_reader_resumes(Client& client) {
         ASSERT_EQ(events().connects.size(), 1U);
         const ConnectionId id = events().connects.front();
-        const std::string payload(pico_http::TX_RING_CAPACITY, 'z');
+        const std::string payload(emb_http::TX_RING_CAPACITY, 'z');
         client.holds_window = true;
         const auto refusals_before = lwip_stats.tcp.memerr;
 
@@ -506,8 +507,8 @@ class LwipRawTransportTest : public ::testing::Test {
     std::vector<std::unique_ptr<Client>> clients_;
 };
 
-// AR-3, AR-9: listening takes the stack lock and asks the platform to run the
-// 100 ms scan and the completions.
+// emb_http:AR-3, emb_http:AR-9: listening takes the stack lock and asks the
+// platform to run the 100 ms scan and the completions.
 TEST_F(LwipRawTransportTest, ListenStartsSchedulingUnderTheStackLock) {
     ASSERT_TRUE(transport().listen(PORT));
 
@@ -539,7 +540,7 @@ TEST_F(LwipRawTransportTest, DeliversReceivedBytesInOrder) {
     EXPECT_EQ(events().received, "GET / HTTP/1.1\r\nHost: pico\r\n\r\n");
 }
 
-// PR-2: every receive callback is timed, in every build type.
+// emb_http:PR-2: every receive callback is timed, in every build type.
 TEST_F(LwipRawTransportTest, TimesEveryReceiveCallback) {
     Client& client = listen_and_connect();
     LwipRawTransport::reset_receive_stats();
@@ -554,10 +555,10 @@ TEST_F(LwipRawTransportTest, TimesEveryReceiveCallback) {
     EXPECT_EQ(stats.total_within_1ms, 2U);
 }
 
-// PR-2: a receive callback slower than 1 ms is sampled but not counted within
-// the 1 ms budget, and its duration is recorded as the maximum. The platform's
-// microsecond clock advances by SLOW_CALLBACK_STEP_US at each reading, and a
-// callback that does not send reads it at its start and its end.
+// emb_http:PR-2: a receive callback slower than 1 ms is sampled but not counted
+// within the 1 ms budget, and its duration is recorded as the maximum. The
+// platform's microsecond clock advances by SLOW_CALLBACK_STEP_US at each
+// reading, and a callback that does not send reads it at its start and its end.
 TEST_F(LwipRawTransportTest, ASlowReceiveCallbackIsOutsideTheBudget) {
     Client& client = listen_and_connect();
     LwipRawTransport::reset_receive_stats();
@@ -574,10 +575,10 @@ TEST_F(LwipRawTransportTest, ASlowReceiveCallbackIsOutsideTheBudget) {
     EXPECT_EQ(stats.total_max_us, SLOW_CALLBACK_STEP_US);
 }
 
-// PR-2: processing ends at the callback's first send. A callback that sends
-// then keeps running is within the budget by its processing time and outside
-// it by its total time: the callback reads the clock at its start, at its
-// first send and at its return. A second send in the same callback does not
+// emb_http:PR-2: processing ends at the callback's first send. A callback that
+// sends then keeps running is within the budget by its processing time and
+// outside it by its total time: the callback reads the clock at its start, at
+// its first send and at its return. A second send in the same callback does not
 // move the end point.
 TEST_F(LwipRawTransportTest, ProcessingEndsAtTheFirstSend) {
     Client& client = listen_and_connect();
@@ -600,34 +601,34 @@ TEST_F(LwipRawTransportTest, ProcessingEndsAtTheFirstSend) {
         << "the total runs to the callback's return";
 }
 
-// AR-6: the receive window stays closed until the application consumes the
-// bytes it was given.
+// AR-16: the receive window stays closed until the application consumes
+// the bytes it was given.
 TEST_F(LwipRawTransportTest, ReceiveWindowReopensOnlyOnConsume) {
     Client& client = listen_and_connect();
     ASSERT_EQ(events().connects.size(), 1U);
     const ConnectionId id = events().connects.front();
 
-    client_send(client, std::string(pico_http::ADVERTISED_RX_WINDOW, 'a'));
-    ASSERT_EQ(events().received.size(), pico_http::ADVERTISED_RX_WINDOW);
+    client_send(client, std::string(emb_http::ADVERTISED_RX_WINDOW, 'a'));
+    ASSERT_EQ(events().received.size(), emb_http::ADVERTISED_RX_WINDOW);
     advance(TIMER_STEP_MS);
     EXPECT_EQ(client.pcb->snd_wnd, 0U) << "delivered but unconsumed bytes "
                                           "must keep the window closed";
 
-    transport().consume(id, pico_http::ADVERTISED_RX_WINDOW);
+    transport().consume(id, emb_http::ADVERTISED_RX_WINDOW);
     advance(TIMER_STEP_MS);
 
-    EXPECT_EQ(client.pcb->snd_wnd, pico_http::ADVERTISED_RX_WINDOW);
+    EXPECT_EQ(client.pcb->snd_wnd, emb_http::ADVERTISED_RX_WINDOW);
 }
 
-// AR-5: send() stages bytes in the ring and lwIP transmits them, and the
-// acknowledgement returns the ring space and reports it.
+// emb_http:AR-5: send() stages bytes in the ring and lwIP transmits them, and
+// the acknowledgement returns the ring space and reports it.
 TEST_F(LwipRawTransportTest, SendFlushesToThePeerAndReportsWritable) {
     const Client& client = listen_and_connect();
     ASSERT_EQ(events().connects.size(), 1U);
     const ConnectionId id = events().connects.front();
     constexpr std::string_view RESPONSE = "HTTP/1.1 200 OK\r\n\r\n";
 
-    EXPECT_EQ(transport().send_credit(id), pico_http::TX_RING_CAPACITY);
+    EXPECT_EQ(transport().send_credit(id), emb_http::TX_RING_CAPACITY);
     EXPECT_EQ(transport().send(id, bytes(RESPONSE)), RESPONSE.size());
     settle();
     EXPECT_EQ(client.received, RESPONSE);
@@ -635,16 +636,16 @@ TEST_F(LwipRawTransportTest, SendFlushesToThePeerAndReportsWritable) {
     // The peer's delayed ACK returns the ring space and reports it.
     advance(TIMER_STEP_MS);
     EXPECT_EQ(events().writable_bytes, RESPONSE.size());
-    EXPECT_EQ(transport().send_credit(id), pico_http::TX_RING_CAPACITY);
+    EXPECT_EQ(transport().send_credit(id), emb_http::TX_RING_CAPACITY);
 }
 
-// AR-5: a send larger than lwIP's buffer is flushed as acknowledgements free
-// room, so nothing is dropped for want of room.
+// emb_http:AR-5: a send larger than lwIP's buffer is flushed as
+// acknowledgements free room, so nothing is dropped for want of room.
 TEST_F(LwipRawTransportTest, SendCarriesMoreThanTheSendBufferAcrossAcks) {
     const Client& client = listen_and_connect();
     ASSERT_EQ(events().connects.size(), 1U);
     const ConnectionId id = events().connects.front();
-    const std::string payload(pico_http::TX_RING_CAPACITY, 'z');
+    const std::string payload(emb_http::TX_RING_CAPACITY, 'z');
 
     ASSERT_EQ(transport().send(id, bytes(payload)), payload.size());
     for (int step = 0; step < 16 && client.received.size() < payload.size();
@@ -655,9 +656,9 @@ TEST_F(LwipRawTransportTest, SendCarriesMoreThanTheSendBufferAcrossAcks) {
     EXPECT_EQ(client.received, payload);
 }
 
-// AR-5: on a link whose MSS splits the ring into more segments than lwIP's
-// send queue holds, each write still fits the queue, so a response larger
-// than the queue flows instead of being refused on every retry.
+// AR-15: on a link whose MSS splits the ring into more segments than
+// lwIP's send queue holds, each write still fits the queue, so a response
+// larger than the queue flows instead of being refused on every retry.
 TEST_F(LwipRawTransportTest, ASmallSegmentLinkCarriesAFullRing) {
     const SmallSegmentLink link(SMALL_LINK_MTU);
     const Client& client = listen_and_connect();
@@ -665,9 +666,9 @@ TEST_F(LwipRawTransportTest, ASmallSegmentLinkCarriesAFullRing) {
     expect_ring_delivered(client);
 }
 
-// AR-5: each write fits the queue at the payload lwIP's segments actually
-// hold. In the second test build the timestamp and hook options take 32 of
-// each segment's 100 bytes.
+// AR-15: each write fits the queue at the payload lwIP's segments
+// actually hold. In the second test build the timestamp and hook options take
+// 32 of each segment's 100 bytes.
 TEST_F(LwipRawTransportTest, ATinySegmentLinkCarriesAFullRing) {
     const SmallSegmentLink link(TINY_LINK_MTU);
     const Client& client = listen_and_connect();
@@ -679,10 +680,10 @@ TEST_F(LwipRawTransportTest, ATinySegmentLinkCarriesAFullRing) {
 // option-length hook's bytes (tcp_split_unsent_seg, tcp_out.c:876), so with
 // the hook defined a stalled reader corrupts the split segment inside lwIP.
 #ifndef LWIP_HOOK_TCP_OUT_TCPOPT_LENGTH
-// AR-5: a stalled reader leaves lwIP's send queue full. The transport waits
-// for room instead of offering writes lwIP must refuse, so lwIP's allocation
-// failure counter stays a count of allocation failures, and the bytes flow
-// once the reader resumes.
+// AR-15: a stalled reader leaves lwIP's send queue full. The transport
+// waits for room instead of offering writes lwIP must refuse, so lwIP's
+// allocation failure counter stays a count of allocation failures, and the
+// bytes flow once the reader resumes.
 TEST_F(LwipRawTransportTest, AStalledReaderDrawsNoQueueRefusals) {
     const SmallSegmentLink link(SMALL_LINK_MTU);
     Client& client = listen_and_connect();
@@ -690,8 +691,8 @@ TEST_F(LwipRawTransportTest, AStalledReaderDrawsNoQueueRefusals) {
     expect_stalled_reader_resumes(client);
 }
 
-// AR-5: a stalled reader on the tiny-segment link draws no queue refusal, and
-// every accepted byte arrives once it resumes.
+// AR-15: a stalled reader on the tiny-segment link draws no queue
+// refusal, and every accepted byte arrives once it resumes.
 TEST_F(LwipRawTransportTest, ATinySegmentLinkResumesAStalledReader) {
     const SmallSegmentLink link(TINY_LINK_MTU);
     Client& client = listen_and_connect();
@@ -700,7 +701,7 @@ TEST_F(LwipRawTransportTest, ATinySegmentLinkResumesAStalledReader) {
 }
 #endif  // LWIP_HOOK_TCP_OUT_TCPOPT_LENGTH
 
-// AR-4: the peer closing ends the connection and invalidates its id.
+// emb_http:AR-4: the peer closing ends the connection and invalidates its id.
 TEST_F(LwipRawTransportTest, PeerCloseReleasesTheSlot) {
     Client& client = listen_and_connect();
     ASSERT_EQ(events().connects.size(), 1U);
@@ -718,8 +719,8 @@ TEST_F(LwipRawTransportTest, PeerCloseReleasesTheSlot) {
     EXPECT_EQ(transport().send(id, bytes("late")), 0U);
 }
 
-// AR-4: a slot a closed connection frees is reused with a new id, and the old
-// id stays inert.
+// emb_http:AR-4: a slot a closed connection frees is reused with a new id, and
+// the old id stays inert.
 TEST_F(LwipRawTransportTest, ASlotIsReusedWithADifferentId) {
     Client& first = listen_and_connect();
     ASSERT_EQ(events().connects.size(), 1U);
@@ -737,8 +738,8 @@ TEST_F(LwipRawTransportTest, ASlotIsReusedWithADifferentId) {
     EXPECT_EQ(transport().send(first_id, bytes("late")), 0U);
 }
 
-// AR-4: a transport-initiated close with nothing queued is immediate, and its
-// id goes stale.
+// emb_http:AR-4: a transport-initiated close with nothing queued is immediate,
+// and its id goes stale.
 TEST_F(LwipRawTransportTest, LocalCloseSendsFinAndReportsServerClosed) {
     const Client& client = listen_and_connect();
     ASSERT_EQ(events().connects.size(), 1U);
@@ -755,7 +756,7 @@ TEST_F(LwipRawTransportTest, LocalCloseSendsFinAndReportsServerClosed) {
     EXPECT_EQ(transport().send(id, bytes("late")), 0U);
 }
 
-// TR-5: a close with queued bytes waits for the peer to acknowledge
+// emb_http:TR-5: a close with queued bytes waits for the peer to acknowledge
 // them, so the response is not cut off.
 TEST_F(LwipRawTransportTest, LocalCloseDrainsQueuedBytesBeforeClosing) {
     const Client& client = listen_and_connect();
@@ -777,10 +778,10 @@ TEST_F(LwipRawTransportTest, LocalCloseDrainsQueuedBytesBeforeClosing) {
               DisconnectReason::SERVER_CLOSED);
 }
 
-// TR-5: a peer that never acknowledges is cut off when the drain linger
-// expires. The cut is an abort, so the peer sees a reset and no FIN: lwIP can
-// still hold pointers into the NOCOPY transmit ring, and a graceful close
-// would keep them live after the ring is cleared.
+// emb_http:TR-5: a peer that never acknowledges is cut off when the drain
+// linger expires. The cut is an abort, so the peer sees a reset and no FIN:
+// lwIP can still hold pointers into the NOCOPY transmit ring, and a graceful
+// close would keep them live after the ring is cleared.
 TEST_F(LwipRawTransportTest, DrainLingerExpiryAbortsAStalledClose) {
     const Client& client = listen_and_connect();
     ASSERT_EQ(events().connects.size(), 1U);
@@ -789,7 +790,7 @@ TEST_F(LwipRawTransportTest, DrainLingerExpiryAbortsAStalledClose) {
 
     // Loopback delivery is not run, so the peer never acknowledges.
     transport().close_client(id);
-    test_clock_ms() += pico_http::DRAIN_LINGER_MS - 1;
+    test_clock_ms() += emb_http::DRAIN_LINGER_MS - 1;
     platform().run_timeout_scan();
     EXPECT_TRUE(events().disconnects.empty());
     test_clock_ms() += 1;
@@ -804,7 +805,7 @@ TEST_F(LwipRawTransportTest, DrainLingerExpiryAbortsAStalledClose) {
     EXPECT_FALSE(client.peer_closed) << "tcp_close would have sent a FIN";
 }
 
-// TR-1: the periodic scan expires an armed deadline, and only then.
+// emb_http:TR-1: the periodic scan expires an armed deadline, and only then.
 TEST_F(LwipRawTransportTest, TimeoutScanClosesAConnectionAtItsDeadline) {
     const Client& client = listen_and_connect();
     ASSERT_EQ(events().connects.size(), 1U);
@@ -829,7 +830,7 @@ TEST_F(LwipRawTransportTest, TimeoutScanClosesAConnectionAtItsDeadline) {
     EXPECT_TRUE(client.peer_closed);
 }
 
-// TR-1: a cleared deadline does not fire.
+// emb_http:TR-1: a cleared deadline does not fire.
 TEST_F(LwipRawTransportTest, ClearedTimeoutDoesNotFire) {
     listen_and_connect();
     ASSERT_EQ(events().connects.size(), 1U);
@@ -844,25 +845,25 @@ TEST_F(LwipRawTransportTest, ClearedTimeoutDoesNotFire) {
     EXPECT_TRUE(transport().is_open(id));
 }
 
-// BR-6, RR-3: with every slot taken, the next connection is refused at the TCP
-// layer and reported through on_refused().
+// emb_http:BR-6, emb_http:RR-3: with every slot taken, the next connection is
+// refused at the TCP layer and reported through on_refused().
 TEST_F(LwipRawTransportTest, RefusesAConnectionWhenEverySlotIsTaken) {
     ASSERT_TRUE(transport().listen(PORT));
-    for (std::size_t index = 0; index < pico_http::MAX_CONNECTIONS; ++index) {
+    for (std::size_t index = 0; index < emb_http::MAX_CONNECTIONS; ++index) {
         connect_client();
     }
-    ASSERT_EQ(events().connects.size(), pico_http::MAX_CONNECTIONS);
+    ASSERT_EQ(events().connects.size(), emb_http::MAX_CONNECTIONS);
     ASSERT_EQ(events().refusals, 0U);
 
     const Client& extra = connect_client();
 
     EXPECT_EQ(events().refusals, 1U);
-    EXPECT_EQ(events().connects.size(), pico_http::MAX_CONNECTIONS);
+    EXPECT_EQ(events().connects.size(), emb_http::MAX_CONNECTIONS);
     EXPECT_TRUE(extra.failed);
 }
 
-// AR-4: closing the server ends every connection with the same reason and
-// stops the platform's scheduling.
+// emb_http:AR-4: closing the server ends every connection with the same reason
+// and stops the platform's scheduling.
 TEST_F(LwipRawTransportTest, CloseServerEndsEveryConnection) {
     listen_and_connect();
     connect_client();
@@ -881,8 +882,8 @@ TEST_F(LwipRawTransportTest, CloseServerEndsEveryConnection) {
     EXPECT_FALSE(platform().scheduling());
 }
 
-// AR-9: the transport forwards completion signals and the completion lock to
-// the platform, and the platform's run_completions() reaches the sink.
+// emb_http:AR-9: the transport forwards completion signals and the completion
+// lock to the platform, and the platform's run_completions() reaches the sink.
 TEST_F(LwipRawTransportTest, CompletionsGoThroughThePlatform) {
     ASSERT_TRUE(transport().listen(PORT));
 
@@ -897,8 +898,9 @@ TEST_F(LwipRawTransportTest, CompletionsGoThroughThePlatform) {
     EXPECT_EQ(events().polls, 1U);
 }
 
-// AR-3: each public operation that touches lwIP takes the stack lock exactly
-// once at top level and releases it. The destructor is checked in TearDown().
+// emb_http:AR-3: each public operation that touches lwIP takes the stack lock
+// exactly once at top level and releases it. The destructor is checked in
+// TearDown().
 TEST_F(LwipRawTransportTest, EveryOperationHoldsTheStackLockOnce) {
     expect_one_stack_lock("listen",
                           [this] { EXPECT_TRUE(transport().listen(PORT)); });
@@ -921,7 +923,7 @@ TEST_F(LwipRawTransportTest, EveryOperationHoldsTheStackLockOnce) {
 // Time the fake platform charges for each now_us() call in the slow hold.
 constexpr std::uint32_t SLOW_HOLD_US = 600;
 
-// AR-3: the sampler counts a hold over 500 us as outside the budget.
+// emb_http:AR-3: the sampler counts a hold over 500 us as outside the budget.
 TEST_F(LwipRawTransportTest, LockHoldSamplerSeparatesSlowHolds) {
     LwipRawTransport::reset_lock_hold_stats();
     ASSERT_TRUE(transport().listen(PORT));

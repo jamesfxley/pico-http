@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include <pico_http/pico_http.hpp>
+#include <emb_http/emb_http.hpp>
 #include <pico_http/tcp/lwip_pico_cyw43/default_service.hpp>
 
 namespace doc_examples {
