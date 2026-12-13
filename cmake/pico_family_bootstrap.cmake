@@ -3,8 +3,8 @@
 # Include before project(). A parent's family context wins; otherwise this
 # checkout's infra/, otherwise one fetch of the pinned infrastructure chain.
 set(PICO_FAMILY_INFRA_REPOSITORY "https://github.com/jamesfxley/pico-tooling.git")
-set(PICO_FAMILY_INFRA_REVISION "68fcc4d9752aa591b3a6cf1f730b7669ae395350")
-set(PICO_FAMILY_INFRA_VERSION "0.2.5")
+set(PICO_FAMILY_INFRA_REVISION "b5cf869d35c709c89558a352da9772687480b557")
+set(PICO_FAMILY_INFRA_VERSION "0.2.6")
 get_property(_pico_family_root GLOBAL PROPERTY PICO_FAMILY_ROOT)
 if(NOT _pico_family_root)
     if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/../infra/cmake/pico_family.cmake")
