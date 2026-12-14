@@ -52,7 +52,7 @@ pico_family_dependency(emb_util
     REVISION 196bd9863c59d186e8c004070183df3ba548b642)
 pico_family_dependency(emb_http
     REPOSITORY https://github.com/jamesfxley/emb-http.git
-    REVISION d1df01976e9c0b83488640fc902c19ad241614bc)
+    REVISION 02eb87331cd6cd4e861ae9b4202dec6600e4bbcc)
 
 # emb-http reads EMB_HTTP_PROFILE where it declares its own profile, so
 # PICO_HTTP_PROFILE is the only input when it is written here first. A build

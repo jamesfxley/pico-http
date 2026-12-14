@@ -5,10 +5,10 @@ transport, its Pico cyw43 platform, the POSIX transport, the application
 configuration they require and the benchmark image. The portable core, meaning
 the HTTP service, parser, slot table, deadline scheduler, `TxRing`, sizing
 configuration and `FakeTcpTransport`, is documented in
-[emb-http's architecture](https://github.com/jamesfxley/emb-http/blob/v0.1.0/docs/architecture.md).
+[emb-http's architecture](https://github.com/jamesfxley/emb-http/blob/v0.1.1/docs/architecture.md).
 Requirement IDs of this repository refer to the
 [technical specification](technical-specification.md); `emb_http:` IDs are
-emb-http's at v0.1.0 (EN-02.8).
+emb-http's at v0.1.1 (EN-02.8).
 
 ```
              handlers (your code)

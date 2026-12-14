@@ -84,7 +84,7 @@ common rules. The [family routes](../infra/agents/AGENTS.md) name the guides.
   libraries add vendor sources to linking targets. The build-log check catches
   unregistered owned sources.
 - `docs/technical-specification.md` owns AR-8, AR-10, AR-12, AR-15 and
-  AR-16. The other requirement IDs are emb-http's at v0.1.0 and are cited
+  AR-16. The other requirement IDs are emb-http's at v0.1.1 and are cited
   `emb_http:<ID>` (EN-02.8).
 - The [allocation model](architecture.md#allocation) records that the
   adapters allocate nothing after start-up. Protocol tolerances and boundary

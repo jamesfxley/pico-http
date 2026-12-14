@@ -8,7 +8,7 @@ and the lwIP configuration they require. The portable core they serve,
 including the HTTP parser, router, response writer, keep-alive and timeout
 policy and statistics, is
 [emb-http](https://github.com/jamesfxley/emb-http). Its
-[specification at `v0.1.0`](https://github.com/jamesfxley/emb-http/blob/v0.1.0/docs/technical-specification.md)
+[specification at `v0.1.1`](https://github.com/jamesfxley/emb-http/blob/v0.1.1/docs/technical-specification.md)
 owns these requirements under the IDs it has always carried:
 `emb_http:AR-1` to `emb_http:AR-7`, `emb_http:AR-9`, `emb_http:AR-11`,
 `emb_http:AR-13` and `emb_http:AR-14`, and every `emb_http:BR`, `emb_http:TR`,

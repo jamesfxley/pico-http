@@ -3,7 +3,7 @@
 This guide covers the firmware setup, the Linux host transport, a port to
 another lwIP platform and the benchmark image. The core's own topics, such as
 routes, handlers, body modes and statistics, are in [emb-http's usage
-guide](https://github.com/jamesfxley/emb-http/blob/v0.1.0/docs/usage-guide.md).
+guide](https://github.com/jamesfxley/emb-http/blob/v0.1.1/docs/usage-guide.md).
 [Architecture](architecture.md) explains the implementation.
 
 ## Setting up
@@ -40,7 +40,7 @@ requests allocate nothing afterwards (`emb_http:AR-1`).
 Transport callbacks drive the server after `start()`. The main loop only needs
 to remain alive. Handlers run in the async context: keep them short and never
 block, or defer the response as emb-http's [usage
-guide](https://github.com/jamesfxley/emb-http/blob/v0.1.0/docs/usage-guide.md#deferring-a-response)
+guide](https://github.com/jamesfxley/emb-http/blob/v0.1.1/docs/usage-guide.md#deferring-a-response)
 describes. Routes, body modes, keep-alive, timeouts, limits and statistics are
 documented there too.
 
@@ -136,7 +136,7 @@ must meet the assertions in `pico_http/lwipopts_assertions.hpp`.
 client over lwIP's loopback interface.
 
 A stack other than lwIP needs its own `ITcpTransport`, which emb-http's [usage
-guide](https://github.com/jamesfxley/emb-http/blob/v0.1.0/docs/usage-guide.md#porting-a-custom-transport-or-profile)
+guide](https://github.com/jamesfxley/emb-http/blob/v0.1.1/docs/usage-guide.md#porting-a-custom-transport-or-profile)
 describes with the transport contracts, and a replacement sizing profile is
 described there too. The `PICO_HTTP_PROFILE` setting selects the profile for
 the core and these adapters together (README, Sizing profiles).
@@ -148,7 +148,7 @@ over `LwipPicoCyw43Transport`. `emb_http::bench::Bench` registers the routes,
 and `examples/bench/main.cpp` implements `emb_http::bench::Platform` for lwIP
 and the CYW43 radio. The routes, the figures they report and how emb-http's
 driver `tools/bench/bench.py` judges them are in emb-http's [usage
-guide](https://github.com/jamesfxley/emb-http/blob/v0.1.0/docs/usage-guide.md#benchmarking-an-adapter)
+guide](https://github.com/jamesfxley/emb-http/blob/v0.1.1/docs/usage-guide.md#benchmarking-an-adapter)
 and §11 of its specification. The [benchmark suite](../examples/bench/README.md)
 says how to run the driver against this image.
 

@@ -52,7 +52,7 @@ if (!server->start(80)) { /* port bind failed */ }
 
 Routes, body modes, keep-alive, timeouts, limits, statistics and the host
 test double are emb-http's; its [usage
-guide](https://github.com/jamesfxley/emb-http/blob/v0.1.0/docs/usage-guide.md)
+guide](https://github.com/jamesfxley/emb-http/blob/v0.1.1/docs/usage-guide.md)
 covers them. This repository's [usage guide](docs/usage-guide.md) covers the
 firmware setup, the Linux host transport, a port to another lwIP platform and
 the benchmark image.
@@ -209,7 +209,7 @@ profile of the core and of the adapters, and no build mixes the two. The
 profile selection propagates through `emb_http::config` to consumers,
 transport sizes and lwIP options. Compile-time assertions check the bindings.
 emb-http's [custom-profile
-guide](https://github.com/jamesfxley/emb-http/blob/v0.1.0/docs/usage-guide.md#a-custom-profile)
+guide](https://github.com/jamesfxley/emb-http/blob/v0.1.1/docs/usage-guide.md#a-custom-profile)
 covers replacement profiles, and the header caps are set there with
 `EMB_HTTP_MAX_HEADER_NAME` and `EMB_HTTP_MAX_HEADER_VALUE`.
 
