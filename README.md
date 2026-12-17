@@ -2,15 +2,16 @@
 
 [![CI](https://github.com/jamesfxley/pico-http/actions/workflows/ci.yml/badge.svg)](https://github.com/jamesfxley/pico-http/actions/workflows/ci.yml)
 
-pico-http is a C++20 HTTP server for Raspberry Pi Pico 2 W, with a transport
-for serving from a Linux host. Fixed connection
-slots, parser buffers and a transmit ring bound its core storage. Boundary
-failures return HTTP errors; the connection cap rejects excess connections at
-TCP level. The [allocation model](docs/architecture.md#allocation) describes
-the bounded copied-body exception.
+pico-http serves HTTP from a Raspberry Pi Pico 2 W over lwIP and from a Linux
+host over POSIX sockets. It is the transport adapter of
+[emb-http](https://github.com/jamesfxley/emb-http), the portable HTTP/1.1
+server core, which moved there from this repository. The adapters implement
+`ITcpTransport`; `HttpService`, the parser and the sizing profiles are
+emb-http's.
 
-All public symbols live in `namespace pico_http` with headers under the
-`pico_http/` prefix.
+All adapter symbols live in `namespace pico_http` with headers under the
+`pico_http/` prefix. The core's symbols live in `namespace emb_http` with
+headers under `emb_http/`.
 
 ## Quick start
 
@@ -23,7 +24,7 @@ set(PICO_HTTP_BUILD_FIRMWARE ON CACHE BOOL "")
 set(PICO_LWIPOPTS_TARGET app_lwipopts)  # the INTERFACE target carrying your lwipopts.h
 FetchContent_MakeAvailable(pico_http)
 
-target_link_libraries(app PRIVATE pico_http::core)
+target_link_libraries(app PRIVATE pico_http::lwip_pico_cyw43 emb_http::core)
 ```
 
 Your application provides lwIP’s `lwipopts.h`. `PICO_LWIPOPTS_TARGET` must
@@ -35,59 +36,51 @@ explicitly.
 
 <!-- example: readme_quick_start -->
 ```cpp
-#include <pico_http/pico_http.hpp>
+#include <emb_http/emb_http.hpp>
 #include <pico_http/tcp/lwip_pico_cyw43/default_service.hpp>
 
 auto server = pico_http::make_http_service();  // firmware builds
 const bool routed = server->add_route(
     "GET", "/status",
-    [](const pico_http::HTTPRequestView&, pico_http::HTTPResponse& res) {
+    [](const emb_http::HTTPRequestView&, emb_http::HTTPResponse& res) {
         res.set_body("ok");
-        return pico_http::Disposition::COMPLETE;
+        return emb_http::Disposition::COMPLETE;
     });
 if (!routed) { /* the method or pattern is too long */ }
 if (!server->start(80)) { /* port bind failed */ }
 ```
 
-Responses use copied, static or generated bodies. A generator with a known
-length uses `Content-Length`; one without a length uses chunked framing for
-HTTP/1.1 or close-delimited framing for HTTP/1.0. `HEAD` uses a registered
-`GET` handler unless a `HEAD` handler is registered. The [usage
-guide](docs/usage-guide.md) covers each mode.
-
-Host code injects the fake transport to run without hardware:
-
-<!-- example: readme_host_fake -->
-```cpp
-pico_http::HttpService server(
-    std::make_unique<pico_http::testing::FakeTcpTransport>());
-server.start(80);
-```
+Routes, body modes, keep-alive, timeouts, limits, statistics and the host
+test double are emb-http's; its [usage
+guide](https://github.com/jamesfxley/emb-http/blob/v0.1.1/docs/usage-guide.md)
+covers them. This repository's [usage guide](docs/usage-guide.md) covers the
+firmware setup, the Linux host transport, a port to another lwIP platform and
+the benchmark image.
 
 ## Layout
 
 | Target | Contents |
 |---|---|
-| `pico_http::http` | `HttpService` (routing, incremental parsing, streaming responses, keep-alive, timeouts, statistics) and the `HTTPRequestView`/`HTTPResponse` message types |
-| `pico_http::tcp` | The host-safe `ITcpTransport` interface, connection IDs, slot table, timeout scheduler |
 | `pico_http::lwip_raw` | `LwipRawTransport`, the generic lwIP raw-API transport. Its sources name no Pico SDK header and take the lwIP lock, clocks, periodic scan and completion path from `ILwipPlatform`. It builds in firmware builds against the SDK's lwIP, and in a build without the SDK that names its lwIP in `PICO_HTTP_LWIP_TARGET`; host tests build it over a loopback lwIP |
 | `pico_http::posix` | `PosixTransport`, a transport over non-blocking POSIX sockets for Linux hosts. The application calls `poll_once()` on its own thread and every callback runs inside it; `poll(2)` supplies readiness and a self-pipe wakes it for deferred completions. It needs no lwIP and no Pico SDK, is never built for firmware or on a host that is not Linux, and installs with the host package |
-| `pico_http::lwip_pico_cyw43` | `LwipPicoCyw43Platform` (cyw43_arch, async context, critical section), `LwipPicoCyw43Transport` and `make_http_service()` from `pico_http/tcp/lwip_pico_cyw43/default_service.hpp` (firmware builds). `pico_http::core` links it in firmware builds |
-| `pico_http::config` | The sizing profile, boundary limits and slot count. Carries the profile selection as a usage requirement, so a consumer is compiled against the same layout it links |
-| `pico_http::util` | `TxRing`, the header-only transmit ring. `FixedString` and the byte accessors are emb-util's |
+| `pico_http::lwip_pico_cyw43` | `LwipPicoCyw43Platform` (cyw43_arch, async context, critical section), `LwipPicoCyw43Transport` and `make_http_service()` from `pico_http/tcp/lwip_pico_cyw43/default_service.hpp` (firmware builds only) |
 | `pico_http::lwipopts_assertions` | What the generic lwIP transport requires of the application's `lwipopts.h`; the Pico glue asserts `NO_SYS == 1` itself. Assertions only; it defines no lwIP option |
 | `pico_http::lwipopts_fallback` | A reference configuration meeting them, to copy or to name in `PICO_LWIPOPTS_TARGET`. Outside the automatic link graph |
-| `pico_http::testing` | `FakeTcpTransport` and `ServiceHarness`: drive the HTTP layer from host tests (deliver bytes, ack sends, inject RSTs, advance time). Exported with the package from a host build; a firmware build exports `lwip_raw` and `lwip_pico_cyw43` as well, and a host build that sets `PICO_HTTP_LWIP_TARGET` offers `lwip_raw` as a component (see Building without the Pico SDK) |
-| `pico_http::core` | Umbrella INTERFACE target linking the library targets above |
 
-Product dependency pins live in CMakeLists.txt: emb-util for the library, and
-pico-logging for the firmware examples only.
+The core targets are emb-http's: `emb_http::core` (the umbrella),
+`emb_http::config`, `emb_http::util`, `emb_http::tcp`, `emb_http::http`,
+`emb_http::bench` and `emb_http::testing`. The adapter targets link the ones
+they need, so a consumer names `emb_http::core` itself for the umbrella header.
+A package from this repository finds emb-http through `find_package(emb_http)`.
+
+Product dependency pins live in CMakeLists.txt: emb-http and emb-util for the
+library, and pico-logging for the firmware examples only.
 The `infra` submodule supplies the pinned family and House build support.
 Source overrides are explicit; sibling checkouts are not discovered.
 
 ## Serving from a Linux host
 
-On a Linux host, link `pico_http::posix` and `pico_http::http`, give the
+On a Linux host, link `pico_http::posix` and `emb_http::http`, give the
 service a `PosixTransport` and call `poll_once()` in a loop on your own thread.
 No thread is started for you. The transport listens on the IPv6 wildcard
 address, which also accepts IPv4. The [usage guide](docs/usage-guide.md#serving-from-a-linux-host)
@@ -96,7 +89,7 @@ differ from the lwIP transport. An installed host package exports the target:
 
 ```cmake
 find_package(pico_http CONFIG REQUIRED)
-target_link_libraries(app PRIVATE pico_http::posix pico_http::http)
+target_link_libraries(app PRIVATE pico_http::posix emb_http::http)
 ```
 
 ## Building without the Pico SDK
@@ -132,7 +125,7 @@ target_link_libraries(app PRIVATE pico_http::lwip_raw)
 ```
 
 A consumer that does not request the component, such as one using only
-`pico_http::http`, needs no lwIP and leaves the variable unset. Requesting the
+`pico_http::posix`, needs no lwIP and leaves the variable unset. Requesting the
 component without the variable, with a name that is not a target, or from a
 package built without `lwip_raw`, leaves `pico_http_lwip_raw_FOUND` false. With
 `REQUIRED` the `find_package` error gives the reason, and with `COMPONENTS`
@@ -171,7 +164,8 @@ profile matrix. [The family build guide](infra/docs/build.md) covers shared
 commands. Device benchmarks are separate from build and static-footprint checks.
 
 Host tests are configured only when pico-http is the top-level project and
-not cross-compiling.
+not cross-compiling. They cover the two transports; the core's tests run in
+emb-http.
 
 `tests/device/` checks TCP backpressure, receive-window reopening, connection
 capacity and deferred completion over lwIP loopback. It bypasses CYW43 Wi-Fi
@@ -209,19 +203,23 @@ Select one whole-build at configure time:
 cmake -B build-firmware -DPICO_HTTP_PROFILE=p8-rp2350 ...
 ```
 
-The profile selection propagates through `pico_http::config` to consumers,
+`PICO_HTTP_PROFILE` decides the layout of both packages: configuring writes
+its value to emb-http's `EMB_HTTP_PROFILE`, so one setting selects the
+profile of the core and of the adapters, and no build mixes the two. The
+profile selection propagates through `emb_http::config` to consumers,
 transport sizes and lwIP options. Compile-time assertions check the bindings.
-The [custom-profile guide](docs/usage-guide.md#a-custom-profile) covers
-replacement profiles. The header caps are set independently with
-`PICO_HTTP_MAX_HEADER_NAME` and `PICO_HTTP_MAX_HEADER_VALUE`
-([specification §3.5](docs/technical-specification.md#35-header-storage-knob)).
+emb-http's [custom-profile
+guide](https://github.com/jamesfxley/emb-http/blob/v0.1.1/docs/usage-guide.md#a-custom-profile)
+covers replacement profiles, and the header caps are set there with
+`EMB_HTTP_MAX_HEADER_NAME` and `EMB_HTTP_MAX_HEADER_VALUE`.
 
 ## On-device records
 
-The device suite covers request framing, timeouts, resets and allocation on
-Pico 2 W. The [baseline guide](examples/bench/baselines/README.md) explains
-which results decide a verdict and which are recorded for review. Reference
-records are deferred; see [future work](docs/future-work.md).
+The benchmark image serves emb-http's shared benchmark routes over this
+repository's lwIP transport, and emb-http's `tools/bench/bench.py` drives it.
+The [benchmark suite](examples/bench/README.md) says how to run it, and the
+[baseline guide](examples/bench/baselines/README.md) explains which results
+decide a verdict and which are recorded for review.
 
 Pico W (RP2040), second-core handler execution and server-side TLS are outside
 the supported surface. Their constraints are in [future work](docs/future-work.md).
@@ -233,15 +231,15 @@ the supported surface. Their constraints are in [future work](docs/future-work.m
   a first change
 - [Contributing](CONTRIBUTING.md): how a change is proposed, and what the gates
   ask of it
-- [Technical specification](docs/technical-specification.md): normative;
-  requirement IDs `AR/PR/RR/BR/TR/NR/OR`, their pass criteria and the
-  traceability matrix
-- [Architecture](docs/architecture.md): how the stack works: connection
-  slots, RX/TX paths, backpressure, timeouts, observability
-- [Usage guide](docs/usage-guide.md): routes, body modes,
-  configuration, host testing
-- [Benchmark suite](examples/bench/README.md): on-device endpoint
-  contract and `bench.py` results
+- [Technical specification](docs/technical-specification.md): normative for
+  the adapters; its requirement IDs, the performance targets it sets for the
+  core's requirements and the traceability matrix
+- [Architecture](docs/architecture.md): how the adapters work: the lwIP
+  transport, its Pico glue and the POSIX transport
+- [Usage guide](docs/usage-guide.md): firmware setup, the Linux host
+  transport, a port to another lwIP platform, the benchmark image
+- [Benchmark suite](examples/bench/README.md): the benchmark image, how to
+  run emb-http's driver against it and what its cases check
 - [Standing deviations](docs/deviations.md): scope-wide rule suppressions and
   their review dates
 - [Releases](https://github.com/jamesfxley/pico-http/releases): what changed per

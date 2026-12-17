@@ -27,11 +27,11 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <emb_http/config/sizing.hpp>
+#include <emb_http/emb_http.hpp>
+#include <emb_http/http/http_service.hpp>
+#include <emb_http/http/message.hpp>
 #include <memory>
-#include <pico_http/config/sizing.hpp>
-#include <pico_http/http/http_service.hpp>
-#include <pico_http/http/message.hpp>
-#include <pico_http/pico_http.hpp>
 #include <pico_http/tcp/lwip_pico_cyw43/default_service.hpp>
 #include <ranges>
 #include <span>
@@ -39,15 +39,15 @@
 
 namespace {
 
-using pico_http::Disposition;
-using pico_http::HTTPRequestView;
-using pico_http::HTTPResponse;
-using pico_http::HttpService;
-using pico_http::RequestId;
+using emb_http::Disposition;
+using emb_http::HTTPRequestView;
+using emb_http::HTTPResponse;
+using emb_http::HttpService;
+using emb_http::RequestId;
 using namespace std::literals;
 
 constexpr std::uint16_t PORT = 8123;
-constexpr std::size_t BODY_SIZE = pico_http::TX_RING_CAPACITY * 3;
+constexpr std::size_t BODY_SIZE = emb_http::TX_RING_CAPACITY * 3;
 constexpr std::size_t PEERS = HttpService::MAX_CONNECTIONS + 1;
 constexpr std::int64_t IRQ_PERIOD_US = 10;
 constexpr std::uint32_t CASE_MS = 4000;
@@ -72,7 +72,7 @@ constexpr std::size_t CAPTURE_SIZE =
 static_assert(MEMP_NUM_TCP_PCB >= 2 * HttpService::MAX_CONNECTIONS + 2);
 static_assert(PIPELINE_SIZE > TCP_WND);
 static_assert(PIPELINE_REQUESTS < 10000);
-static_assert(BODY_SIZE > pico_http::TX_RING_CAPACITY);
+static_assert(BODY_SIZE > emb_http::TX_RING_CAPACITY);
 static_assert(std::atomic<bool>::is_always_lock_free);
 
 class LwipLock {
@@ -201,7 +201,7 @@ void abort_peer(Peer& peer) {
 }
 
 // NO_SYS queues loopback packets for application polling outside TCP
-// callbacks to avoid re-entry (AR-5, AR-6).
+// callbacks to avoid re-entry (emb_http:AR-5, emb_http:AR-6).
 void poll_loopback() {
     const LwipLock lock;
     netif_poll_all();
@@ -261,21 +261,21 @@ std::size_t generate(void* /*context*/, std::size_t offset,
 
 void fill_ok(void* /*context*/, HTTPResponse& response) {
     static_cast<void>(response.set_body_static(
-        pico_http::StaticBody::outliving_response("ok"sv)));
+        emb_http::StaticBody::outliving_response("ok"sv)));
 }
 
 void fill_a(void* /*context*/, HTTPResponse& response) {
     async_context_lock_check(cyw43_arch_async_context());
     ++state().fills;
     static_cast<void>(response.set_body_static(
-        pico_http::StaticBody::outliving_response("A"sv)));
+        emb_http::StaticBody::outliving_response("A"sv)));
 }
 
 void fill_b(void* /*context*/, HTTPResponse& response) {
     async_context_lock_check(cyw43_arch_async_context());
     ++state().fills;
     static_cast<void>(response.set_body_static(
-        pico_http::StaticBody::outliving_response("B"sv)));
+        emb_http::StaticBody::outliving_response("B"sv)));
 }
 
 Disposition park(const HTTPRequestView& request, HTTPResponse& /*response*/) {
@@ -284,7 +284,8 @@ Disposition park(const HTTPRequestView& request, HTTPResponse& /*response*/) {
     return Disposition::PENDING;
 }
 
-// Four decimal digits make every pipelined response distinguishable (AR-6).
+// Four decimal digits make every pipelined response distinguishable
+// (emb_http:AR-6).
 void write_index(std::span<char> digits, std::size_t value) {
     for (auto& digit : digits | std::views::reverse) {
         digit = static_cast<char>('0' + (value % 10));
@@ -360,7 +361,8 @@ void clear_peers() {
         wait_for([] { return state().server->active_connections() == 0; }));
 }
 
-// Held TCP receive credit forces ring backpressure before resumption (AR-5).
+// Held TCP receive credit forces ring backpressure before resumption
+// (emb_http:AR-5).
 bool ack_resumes() {
     auto& peer = state().peers.front();
     if (!open_peer(peer, true) || !await_connection(peer)) {
@@ -411,7 +413,7 @@ bool ack_resumes() {
 }
 
 // The pipeline exceeds TCP_WND. Every response must survive the pending first
-// request (AR-6).
+// request (emb_http:AR-6).
 bool window_reopens() {
     auto& peer = state().peers.front();
     {
@@ -456,7 +458,7 @@ bool window_reopens() {
            state().server->statistics().rx_overflow_drops == 0;
 }
 
-// Every original connection must still serve after the RST (RR-3).
+// Every original connection must still serve after the RST (emb_http:RR-3).
 bool refuses_extra() {
     {
         const LwipLock lock;
@@ -506,7 +508,8 @@ bool timer_complete(repeating_timer_t* /*timer*/) {
 }
 
 // noinline keeps the bracket visible in the linked disassembly. It encloses
-// only the competing call, not the network wait for the parked request (AR-9).
+// only the competing call, not the network wait for the parked request
+// (emb_http:AR-9).
 [[gnu::noinline]] bool mainline_complete(State& shared) {
     shared.in_progress.store(true, std::memory_order_release);
     const bool won = shared.server->respond(shared.parked, fill_a, nullptr);
@@ -561,11 +564,11 @@ bool contend_once(Peer& peer, bool& landed) {
     });
 }
 
-// An unanswered request becomes stale after teardown and reuse (AR-9).
+// An unanswered request becomes stale after teardown and reuse (emb_http:AR-9).
 bool stale_after_teardown(Peer& peer) {
     auto& shared = state();
     // The id must become inert on teardown without relying on duplicate
-    // guards (AR-9).
+    // guards (emb_http:AR-9).
     {
         const LwipLock lock;
         peer.received = 0;
@@ -633,7 +636,8 @@ bool stale_after_teardown(Peer& peer) {
     return shared.fills == 0 && small_responses(peer, 1);
 }
 
-// Duplicate publishers race. The async context alone fills and sends (AR-9).
+// Duplicate publishers race. The async context alone fills and sends
+// (emb_http:AR-9).
 bool deferred_contention() {
     auto& shared = state();
     auto& peer = shared.peers.front();

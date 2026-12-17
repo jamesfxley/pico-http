@@ -21,7 +21,7 @@ target_include_directories(pico_http_posix PUBLIC
 target_compile_features(pico_http_posix PUBLIC cxx_std_20)
 
 target_link_libraries(pico_http_posix PUBLIC
-    pico_http::tcp
+    emb_http::tcp
 )
 
 target_link_libraries(pico_http_posix PRIVATE

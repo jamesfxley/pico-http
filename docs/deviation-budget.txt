@@ -1,3 +1,3 @@
 # One suppression ceiling per language (EN-00.6).
-cxx = 55
-python = 6
+cxx = 18
+python = 0

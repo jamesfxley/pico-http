@@ -25,7 +25,7 @@ target_include_directories(pico_http_lwip_raw PUBLIC
 target_compile_features(pico_http_lwip_raw PUBLIC cxx_std_20)
 
 target_link_libraries(pico_http_lwip_raw PUBLIC
-    pico_http::tcp
+    emb_http::tcp
     pico_http::lwipopts_assertions
 )
 

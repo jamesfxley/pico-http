@@ -23,8 +23,8 @@
 #define TCP_MSS 1460               // 1500 MTU minus IP and TCP headers
 #define TCP_SND_BUF (4 * TCP_MSS)  // Send buffer size per connection
 // Receive window in bytes, bound to ADVERTISED_RX_WINDOW by the transport
-// (AR-10, PR-5, AR-6).
-#ifdef PICO_HTTP_PROFILE_P8_RP2350
+// (AR-10, emb_http:PR-5, AR-16).
+#ifdef EMB_HTTP_PROFILE_P8_RP2350
 #define TCP_WND (4 * TCP_MSS)  // P8-RP2350: 4*MSS receive window
 #else
 #define TCP_WND (2 * TCP_MSS)  // default: 2*MSS receive window
@@ -52,7 +52,8 @@
 // an MSS plus its header per PCB, and 2 KiB for DHCP, DNS and ICMP (AR-10).
 // The split in tcp_out.c, tcp_split_unsent_seg, is UNCONFIRMED by lwIP
 // documentation.
-// /lwip_stats reports mem.max and err, so a run checks the bound against load.
+// The bench's /transport_stats reports the heap's max and err, so a run
+// checks the bound against load.
 // A header pbuf is struct pbuf (16 B) and 54 B of header room, aligned to 72 B,
 // plus struct mem's 8 B.
 #define PICO_HTTP_REF_TCP_HEADER_BYTES 80
@@ -66,8 +67,8 @@
 #define MEMP_NUM_PBUF (MEMP_NUM_TCP_PCB * TCP_SND_QUEUELEN)
 
 // The pool must cover eight receive windows plus packets in flight through
-// the driver (AR-10, PR-5).
-#ifdef PICO_HTTP_PROFILE_P8_RP2350
+// the driver (AR-10, emb_http:PR-5).
+#ifdef EMB_HTTP_PROFILE_P8_RP2350
 #define PBUF_POOL_SIZE 40  // P8-RP2350: backs 8 × 4*MSS window
 #else
 #define PBUF_POOL_SIZE 24  // default: backs 8 × 2*MSS window
@@ -83,8 +84,8 @@
 #define LWIP_NETIF_HOSTNAME 1       // Enable network interface hostname support
 #define LWIP_NETCONN 0              // Disable netconn API
 
-// Heap and pool high-water and error counts for /lwip_stats. Collected
-// whenever LWIP_STATS is enabled.
+// Heap and pool high-water and error counts for the bench's /transport_stats.
+// Collected whenever LWIP_STATS is enabled.
 #define MEM_STATS 1              // Heap high-water tracking
 #define SYS_STATS 0              // Disable system statistics
 #define MEMP_STATS 1             // Pool high-water tracking
@@ -96,9 +97,9 @@
 #define LWIP_UDP 1               // Enable UDP support
 #define LWIP_DNS 1               // Enable DNS support
 #define LWIP_TCP_KEEPALIVE 0     // Disable TCP keepalive support
-// Zero keeps tcp_write from forcing TCP_WRITE_FLAG_COPY (AR-2). lwIP's opt.h
-// says a driver must not rely on single pbufs. That the CYW43 driver does not
-// need them is UNCONFIRMED by its documentation.
+// Zero keeps tcp_write from forcing TCP_WRITE_FLAG_COPY (emb_http:AR-2). lwIP's
+// opt.h says a driver must not rely on single pbufs. That the CYW43 driver does
+// not need them is UNCONFIRMED by its documentation.
 #define LWIP_NETIF_TX_SINGLE_PBUF 0
 #define DHCP_DOES_ARP_CHECK 0  // Disable ARP check for DHCP
 #define LWIP_DHCP_DOES_ACD_CHECK \

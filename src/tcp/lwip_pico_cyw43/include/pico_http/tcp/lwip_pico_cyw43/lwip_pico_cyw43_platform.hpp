@@ -20,7 +20,7 @@ namespace pico_http {
 class LwipPicoCyw43Platform final : public ILwipPlatform {
    public:
     /// The completion lock exists from here to destruction, even if
-    /// scheduling never starts (AR-3).
+    /// scheduling never starts (emb_http:AR-3).
     LwipPicoCyw43Platform();
     ~LwipPicoCyw43Platform() override;
 
@@ -50,10 +50,10 @@ class LwipPicoCyw43Platform final : public ILwipPlatform {
 
     async_at_time_worker_t timeout_worker_{};
     // signal_completion() can mark this worker pending from another core or
-    // ISR. The worker runs on the async context (AR-9).
+    // ISR. The worker runs on the async context (emb_http:AR-9).
     async_when_pending_worker_t completion_worker_{};
     // An IRQ-disabling spin lock guards HTTP completion records across both
-    // cores for the entire object lifetime (AR-3).
+    // cores for the entire object lifetime (emb_http:AR-3).
     critical_section_t completion_lock_{};
     ILwipPlatformEvents* events_ = nullptr;
     std::uint32_t scan_interval_ms_ = 0;

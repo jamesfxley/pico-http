@@ -20,4 +20,4 @@ target_compile_features(pico_http_lwipopts_assertions INTERFACE cxx_std_20)
 
 # The assertions use the shared profile constants.
 target_link_libraries(pico_http_lwipopts_assertions
-    INTERFACE pico_http::config)
+    INTERFACE emb_http::config)

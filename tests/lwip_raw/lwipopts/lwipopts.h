@@ -35,8 +35,8 @@
 #define LWIP_NETIF_LOOPBACK 1
 #define LWIP_LOOPBACK_MAX_PBUFS 16
 
-/* Zero-copy transmit (AR-2): lwIP's default, stated because the library
-   asserts it. */
+/* Zero-copy transmit (emb_http:AR-2): lwIP's default, stated because the
+   library asserts it. */
 #define LWIP_NETIF_TX_SINGLE_PBUF 0
 
 /* The test's client connections share the pool with the server's: a full
@@ -47,7 +47,7 @@
 #define TCP_MSL 1000
 #define TCP_MSS 1460
 #define TCP_SND_BUF (4 * TCP_MSS)
-#ifdef PICO_HTTP_PROFILE_P8_RP2350
+#ifdef EMB_HTTP_PROFILE_P8_RP2350
 #define TCP_WND (4 * TCP_MSS)
 #define PBUF_POOL_SIZE 40
 #else

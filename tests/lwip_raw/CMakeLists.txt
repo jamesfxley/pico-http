@@ -11,16 +11,16 @@ house_cxx_add_module_test(pico_http lwip_raw
 
 # The same tests over a second lwIP whose segments carry the timestamp option
 # and the output hooks' option bytes (lwipopts/lwipopts.h), so the transport's
-# send sizing meets option lengths the first build lacks (AR-5). The transport
-# is compiled again against that lwIP: pico_http::lwip_raw carries the first
-# build, and linking both would define every lwIP symbol twice. The library and
-# the test mirror pico_http_lwip_raw's host branch in src/tcp/lwip_raw and
-# house_cxx_add_module_test.
+# send sizing (AR-15) meets option lengths the first build lacks. The
+# transport is compiled again against that lwIP: pico_http::lwip_raw carries
+# the first build, and linking both would define every lwIP symbol twice. The
+# library and the test mirror pico_http_lwip_raw's host branch in
+# src/tcp/lwip_raw and house_cxx_add_module_test.
 #
 # Only the unsanitized tree builds it. lwIP 2.2.1's tcp_parseopt shifts a
 # received timestamp byte into the sign bit of an int (tcp_in.c:1999), which
-# the undefined-behaviour sanitizer of the sanitize and fuzz trees stops on.
-if(PICO_HTTP_SANITIZE OR PICO_HTTP_ENABLE_FUZZERS)
+# the undefined-behaviour sanitizer of the sanitize tree stops on.
+if(PICO_HTTP_SANITIZE)
     return()
 endif()
 
@@ -47,7 +47,7 @@ target_include_directories(pico_http_lwip_raw_tcp_options PUBLIC
 target_compile_features(pico_http_lwip_raw_tcp_options PUBLIC cxx_std_20)
 target_link_libraries(pico_http_lwip_raw_tcp_options
     PUBLIC
-        pico_http::tcp
+        emb_http::tcp
         pico_http::lwipopts_assertions
         pico_http_host_lwip_tcp_options
     PRIVATE

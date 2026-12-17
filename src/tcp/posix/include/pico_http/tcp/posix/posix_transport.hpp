@@ -7,14 +7,15 @@
 #include <mutex>
 #include <span>
 
-#include "pico_http/config/sizing.hpp"
-#include "pico_http/tcp/tcp_transport.hpp"
-#include "pico_http/tcp/transport_base.hpp"
-#include "pico_http/util/tx_ring.hpp"
+#include "emb_http/config/sizing.hpp"
+#include "emb_http/tcp/tcp_transport.hpp"
+#include "emb_http/tcp/transport_base.hpp"
+#include "emb_http/util/tx_ring.hpp"
 
 /// \file posix_transport.hpp
 /// Transport over non-blocking POSIX TCP sockets for Linux hosts, driven by
-/// the application through poll_once() (AR-1, AR-4, AR-5, AR-6).
+/// the application through poll_once() (emb_http:AR-1, emb_http:AR-4,
+/// emb_http:AR-5, emb_http:AR-6, AR-15, AR-16).
 ///
 /// The application owns the thread. It calls poll_once() in a loop, and every
 /// event callback runs on that thread, inside poll_once(). The transport
@@ -52,11 +53,11 @@ struct PosixSlot {
     /// in `failure`; the next poll_once() tears the connection down.
     bool failed = false;
     /// The disconnect reason reported when `failed` is set.
-    DisconnectReason failure = DisconnectReason::ABORTED;
+    emb_http::DisconnectReason failure = emb_http::DisconnectReason::ABORTED;
     /// Bytes delivered through on_receive() and not yet returned by consume().
     std::size_t unconsumed = 0;
     /// Outbound bytes accepted by send() and not yet written to the socket.
-    TxRing<TX_RING_CAPACITY> tx{};
+    emb_http::TxRing<emb_http::TX_RING_CAPACITY> tx{};
 };
 
 }  // namespace detail
@@ -86,9 +87,9 @@ enum class PollStatus : std::uint8_t {
 /// sockets disable Nagle (AR-8). A write to a closed peer reports an error
 /// and raises no SIGPIPE (MSG_NOSIGNAL).
 ///
-/// Receive window and drain close: the kernel owns the TCP window, so AR-6
-/// and TR-5 differ from the lwIP transport. The specification states how
-/// (docs/technical-specification.md, AR-6 and TR-5).
+/// Receive window and drain close: the kernel owns the TCP window, so
+/// AR-16 and emb_http:TR-5 differ from the lwIP transport. The specification
+/// states how (docs/technical-specification.md, AR-16 and emb_http:TR-5).
 ///
 /// Descriptors: when accept4() fails for want of a descriptor or kernel
 /// memory, the queued connection would keep the listener readable and
@@ -101,8 +102,9 @@ enum class PollStatus : std::uint8_t {
 /// Disconnect reasons: the peer's FIN is PEER_CLOSED; ECONNRESET and EPIPE
 /// are PEER_RESET; any other socket error is ABORTED; deadlines report the
 /// reason of their TimeoutKind.
-class PosixTransport : public tcp::TransportBase<detail::PosixSlot,
-                                                 ::pico_http::MAX_CONNECTIONS> {
+class PosixTransport
+    : public emb_http::tcp::TransportBase<detail::PosixSlot,
+                                          ::emb_http::MAX_CONNECTIONS> {
    public:
     /// Per-connection state this transport keeps.
     using Slot = detail::PosixSlot;
@@ -120,7 +122,8 @@ class PosixTransport : public tcp::TransportBase<detail::PosixSlot,
     /// Bind the wildcard address on `port` and start listening; port 0 takes
     /// an ephemeral port that bound_port() then reports. Returns false when
     /// already listening, when the wake-up pipe is missing or when the socket
-    /// cannot be bound. Allocates only here, never in steady state (AR-1).
+    /// cannot be bound. Allocates only here, never in steady state
+    /// (emb_http:AR-1).
     bool listen(std::uint16_t port) override;
 
     /// The port the listener is bound to, or 0 when not listening.
@@ -137,9 +140,10 @@ class PosixTransport : public tcp::TransportBase<detail::PosixSlot,
     ///
     /// EINTR: a signal that interrupts the wait makes the call return
     /// INTERRUPTED at once; it does not retry, so a handler that sets a stop
-    /// flag ends the loop promptly. Allocates nothing (AR-1).
+    /// flag ends the loop promptly. Allocates nothing (emb_http:AR-1).
     PollStatus poll_once(std::uint32_t timeout_ms);
 
+    /// Close the listener and end every connection.
     void close_server() override;
     /// Flushes the ring, then completes the close as the class comment
     /// describes. A stale id is inert.
@@ -152,13 +156,13 @@ class PosixTransport : public tcp::TransportBase<detail::PosixSlot,
                      std::span<const std::uint8_t> data) override;
     /// The ring's free space; zero for a stale id or a closing connection.
     [[nodiscard]] std::size_t send_credit(ConnectionId client) const override;
-    /// Return `bytes` of receive credit; see the class comment (AR-6).
+    /// Return `bytes` of receive credit; see the class comment (AR-16).
     void consume(ConnectionId client, std::size_t bytes) override;
 
     /// Wake poll_once() and have it call on_poll(). Callable from any thread
     /// and from a signal handler. It does not block or allocate: it writes one
     /// byte to the wake-up pipe, and a full pipe means a wake-up is already
-    /// pending. Must not run after the destructor starts (AR-9).
+    /// pending. Must not run after the destructor starts (emb_http:AR-9).
     void signal_completion() override;
     /// Take the completion lock, a std::mutex valid for the transport's
     /// lifetime. Not usable from a signal handler.
@@ -169,7 +173,7 @@ class PosixTransport : public tcp::TransportBase<detail::PosixSlot,
    protected:
     // --- TransportBase hooks ------------------------------------------------
 
-    /// Monotonic milliseconds, wrapping at 32 bits (AR-7).
+    /// Monotonic milliseconds, wrapping at 32 bits (emb_http:AR-7).
     [[nodiscard]] std::uint32_t clock_ms() const override;
 
     /// A pending close is complete once the ring is empty and the peer has
@@ -178,15 +182,19 @@ class PosixTransport : public tcp::TransportBase<detail::PosixSlot,
         return slot.tx.empty() && slot.write_shutdown && slot.peer_closed;
     }
 
+    /// Mark the slot as closing once its ring drains.
     void set_close_pending(Slot& slot) override { slot.close_pending = true; }
 
+    /// Close the slot's socket, with a reset when bytes are unsent or the
+    /// reason is an abort or a write or drain timeout, and clear the slot.
     void release_slot_resources(ConnectionId client, Slot& slot,
-                                DisconnectReason reason) override;
+                                emb_http::DisconnectReason reason) override;
 
    private:
     /// The descriptors poll(2) is given: the wake-up pipe, the listener and
     /// one per connection.
-    static constexpr std::size_t POLL_SET_CAPACITY = MAX_CONNECTIONS + 2;
+    static constexpr std::size_t POLL_SET_CAPACITY =
+        emb_http::MAX_CONNECTIONS + 2;
 
     /// The set built for one poll(2) call, with the connection each entry
     /// stands for so a slot reused during the call is not misread.
@@ -222,7 +230,7 @@ class PosixTransport : public tcp::TransportBase<detail::PosixSlot,
     std::mutex completion_mutex_;
     /// One shared read buffer: the borrowed span of on_receive() is valid for
     /// that call only, and callbacks never nest.
-    std::array<std::uint8_t, ADVERTISED_RX_WINDOW> rx_scratch_{};
+    std::array<std::uint8_t, emb_http::ADVERTISED_RX_WINDOW> rx_scratch_{};
 };
 
 }  // namespace pico_http

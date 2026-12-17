@@ -32,7 +32,7 @@ target_include_directories(pico_http_lwip_pico_cyw43 PUBLIC
 target_compile_features(pico_http_lwip_pico_cyw43 PUBLIC cxx_std_20)
 
 target_link_libraries(pico_http_lwip_pico_cyw43 PUBLIC
-    pico_http::http
+    emb_http::http
     pico_http::lwip_raw
 )
 

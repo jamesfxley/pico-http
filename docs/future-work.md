@@ -39,8 +39,9 @@ All lwIP, transport and handler work runs in the cyw43 async-context path on
 one core, so handler CPU time adds directly to network-path latency. The
 deferred-completion API that admits moving it is built and specified: a handler
 returns `Disposition::PENDING` and resolves the request later through
-`respond()` (AR-9, BR-12, TR-6). The executor that would run that work on the
-second core, `IHandlerExecutor`, does not exist.
+`respond()` (`emb_http:AR-9`, `emb_http:BR-12`, `emb_http:TR-6`). The executor that would run that work on the
+second core, `IHandlerExecutor`, does not exist. The service and the seam belong to emb-http; the second-core
+platform work belongs here.
 
 ### Why it is not built
 
@@ -48,8 +49,8 @@ The API defines lifetime and ownership. The executor needs cross-core memory
 ordering. One allocation decision remains. The pooled response body vector
 would be written from the second core, and newlib `malloc` is not
 multicore-safe without the SDK's lock wrapping. Either the pooled bodies are
-reserved at init, which retires AR-1's bounded copied-body exception, or the
-SDK's malloc locking is enabled and measured against AR-3's p99 lock-hold
+reserved at init, which retires `emb_http:AR-1`'s bounded copied-body exception, or the
+SDK's malloc locking is enabled and measured against `emb_http:AR-3`'s p99 lock-hold
 budget.
 
 ### What would have to be true to build it
@@ -57,8 +58,8 @@ budget.
 The pooled-bodies or malloc-locking decision is taken. Then lwIP, the
 transport, the parser and the response writer stay on the first core; handlers
 run on the second through static bounded SPSC queues with a multicore-FIFO
-doorbell; queue overflow answers 503 through BR-12; and with no executor
-registered the service keeps the existing behaviour. Acceptance: AR-3's p99
+doorbell; queue overflow answers 503 through `emb_http:BR-12`; and with no executor
+registered the service keeps the existing behaviour. Acceptance: `emb_http:AR-3`'s p99
 lock hold stays within budget under 8 connections, `/ping` latency stays
 within the reference record (`examples/bench/baselines/`) while a heavy
 route saturates the second core, the bench suite (t1–t22) passes, a
@@ -68,11 +69,11 @@ route saturates the second core, the bench suite (t1–t22) passes, a
 
 Not breaking under `EN-06.1` for the executor seam, which is additive and
 inert until an executor is registered. Breaking if pooled bodies are reserved
-at init, because that retires a specified guarantee (AR-1).
+at init, because that retires a specified guarantee (`emb_http:AR-1`).
 
 ### Affected repositories
 
-pico-http.
+pico-http and emb-http.
 
 ## FW-3 — Server-side TLS
 

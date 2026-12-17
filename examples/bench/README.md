@@ -1,9 +1,13 @@
 # pico-http benchmark example
 
-The benchmark firmware serves routes over `HttpService` and
-`LwipPicoCyw43Transport`. The host driver `bench.py` checks protocol behaviour,
-recovery, flow control and allocation, and records network performance for
-review. [Architecture](../../docs/architecture.md) describes the server.
+The benchmark firmware serves emb-http's bench routes over `HttpService` and
+`LwipPicoCyw43Transport`. `main.cpp` implements `emb_http::bench::Platform`
+for this board; the [usage guide](../../docs/usage-guide.md#the-benchmark-image)
+lists each figure's source. The host driver is emb-http's
+`tools/bench/bench.py`, which checks protocol behaviour, recovery, flow control
+and allocation, and records network performance for review. This repository
+keeps no driver of its own. [Architecture](../../docs/architecture.md)
+describes the adapters.
 
 ## Build
 
@@ -49,18 +53,34 @@ unchanged.
 
 ## Run the benchmark
 
+Run emb-http's driver from a checkout of emb-http at the revision this
+repository pins (`CMakeLists.txt`, `emb_http`), pointing `--baseline-dir` at
+this repository's records:
+
 ```sh
-python3 bench.py --host 192.168.1.42
-python3 bench.py --host 192.168.1.42 --tests t1,t3,t6
-python3 bench.py --host 192.168.1.42 --tests t7 --duration 300   # soak
+python3 <emb-http>/tools/bench/bench.py --host 192.168.1.42 \
+    --baseline-dir examples/bench/baselines \
+    --output-dir examples/bench/results
+python3 <emb-http>/tools/bench/bench.py --host 192.168.1.42 --tests t1,t3,t6 \
+    --baseline-dir examples/bench/baselines \
+    --output-dir examples/bench/results
+python3 <emb-http>/tools/bench/bench.py --host 192.168.1.42 --tests t7 \
+    --duration 300 --baseline-dir examples/bench/baselines \
+    --output-dir examples/bench/results   # soak
 ```
 
-Results print as a table and are saved to `results/bench-<timestamp>.json` (the
-`results/` directory is git-ignored; reference runs are promoted to
-[baselines/](baselines/)). All tests run by
-default except t7 (soak: opt in and set the length with `--duration`),
-t14 (timeout precision: slow), t17 (body-mode comparison), t18
-(copied-body heap mechanism: long and heap-heavy) and t21 (abuse run: 1,000 connections, long). Tests:
+Results print as a table and are saved under `--output-dir`. The driver's default,
+`results/` under the working directory, is not ignored here, so the commands
+above name `examples/bench/results/`, which is git-ignored. Reference runs are
+promoted to [baselines/](baselines/).
+All tests run by default except t7 (soak: opt in and set the length with
+`--duration`), t14 (timeout precision: slow), t17 (body-mode comparison), t18
+(copied-body heap mechanism: long and heap-heavy) and t21 (abuse run: 1,000
+connections, long). The driver reads `/info` for the figures the image
+reports: `transport_connection_capacity`, `retransmission_timeout_ms` and
+`wifi_pm`. It judges as emb-http's specification §11 states; the
+[baseline guide](baselines/README.md) says how the committed version 1 records
+are read. Tests:
 
 | Test | Checks and recorded results |
 |---|---|
@@ -83,7 +103,7 @@ t14 (timeout precision: slow), t17 (body-mode comparison), t18
 | t17 | Opt-in buffered/static comparison through `/bench/buffered/<n>` and `/bench/static/<n>`. Default size is 2048 for both profiles. Use `--sizes 8192` with `p8-rp2350` for 8 KiB. Buffered bodies above the cap are skipped with 413. |
 | t18 | Opt-in copied-body allocation checks. Static/generator requests leave approximately zero growth. Copies across all slots, repeated and at smaller sizes, leave approximately zero growth after slots become idle. |
 | t19 | Checks deferred work, dispatch coverage, heavy-work errors, handler timeouts and stranded deferrals. Latency, improvement and offered-load ratio are review evidence. |
-| t20 | Parallel downloads; records wall-clock and `stall_free_kbps` throughput, worst receive gap and the `2 × tcp_rto_ms` plus delivery expectation. Completion and lwIP allocation checks decide the verdict. |
+| t20 | Parallel downloads; records wall-clock and `stall_free_kbps` throughput, worst receive gap and the `2 × retransmission_timeout_ms` plus delivery expectation. Completion and lwIP allocation checks decide the verdict. |
 | t21 | One thousand reset, malformed-line, overlong-header and slowloris events. A fresh `/ping` completes within 1 s while two slowloris slots remain, then timeout reclaims them. Checks slots, heap and counters. |
 | t22 | Backpressured downloads across all slots with 8 KiB pipelined input behind each. Checks complete bit-exact output, throttling, zero overflow and no failed lwIP allocations. Records the pbuf high-water mark. |
 

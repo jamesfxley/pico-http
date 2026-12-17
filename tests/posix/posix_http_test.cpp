@@ -12,26 +12,27 @@
 #include <thread>
 #include <utility>
 
+#include "emb_http/http/http_service.hpp"
+#include "emb_http/http/message.hpp"
 #include "emb_util/bytes/as_bytes.hpp"
 #include "peer.hpp"
-#include "pico_http/http/http_service.hpp"
-#include "pico_http/http/message.hpp"
 #include "pico_http/tcp/posix/posix_transport.hpp"
 #include "support.hpp"
 
 /// \file posix_http_test.cpp
 /// HttpService served over PosixTransport and real loopback sockets: the
 /// layers meet as they do in an application. Requirement IDs refer to
-/// docs/technical-specification.md: AR-9 deferred completion, TR-5 drain close.
+/// docs/technical-specification.md: emb_http:AR-9 deferred completion,
+/// emb_http:TR-5 drain close.
 
 namespace {
 
-using pico_http::Disposition;
-using pico_http::HTTPRequestView;
-using pico_http::HTTPResponse;
-using pico_http::HttpService;
+using emb_http::Disposition;
+using emb_http::HTTPRequestView;
+using emb_http::HTTPResponse;
+using emb_http::HttpService;
+using emb_http::RequestId;
 using pico_http::PosixTransport;
-using pico_http::RequestId;
 using pico_http::posix_test::Peer;
 using pico_http::posix_test::pump_until;
 
@@ -106,8 +107,8 @@ TEST_F(PosixHttpTest, ServesAKeepAliveConnectionOverSockets) {
     EXPECT_EQ(service_->active_connections(), 1U);
 }
 
-// TR-5: a response with Connection: close drain-closes. The server sends FIN
-// after the body, and the peer's close completes it as SERVER_CLOSED.
+// emb_http:TR-5: a response with Connection: close drain-closes. The server
+// sends FIN after the body, and the peer's close completes it as SERVER_CLOSED.
 TEST_F(PosixHttpTest, ConnectionCloseDrainsThenClosesAsServerClosed) {
     Peer peer(transport_->bound_port());
     ASSERT_TRUE(peer.connected());
@@ -130,8 +131,8 @@ TEST_F(PosixHttpTest, ConnectionCloseDrainsThenClosesAsServerClosed) {
     EXPECT_EQ(service_->active_connections(), 0U);
 }
 
-// AR-9: respond() from another thread publishes under the completion lock and
-// wakes the polling thread, which sends.
+// emb_http:AR-9: respond() from another thread publishes under the completion
+// lock and wakes the polling thread, which sends.
 TEST_F(PosixHttpTest, ADeferredResponseCompletedFromAnotherThreadIsSent) {
     const Peer peer(transport_->bound_port());
     ASSERT_TRUE(peer.connected());

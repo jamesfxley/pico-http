@@ -19,8 +19,9 @@ house_cxx_add_strict_target(pico_http_strict
     VENDOR_SOURCES ${PICO_HTTP_BUILD_FIRMWARE}
 )
 
-# Profile definitions propagate through pico_http_config because they
-# determine consumer class layouts.
+# The sizing profile decides the layout of emb-http's classes, which this
+# package's transports are compiled against. PICO_HTTP_PROFILE is the one
+# setting; it is written to EMB_HTTP_PROFILE below, so no build mixes profiles.
 pico_family_declare_profile(PICO_HTTP NAME PROFILE
     DEFAULT default VALUES default p8-rp2350
     DOC "pico-http sizing profile: default or p8-rp2350")
@@ -31,10 +32,6 @@ house_cxx_enable_sanitizers(PICO_HTTP)
 
 # Options are declared before subdirectories read them.
 house_cxx_declare_tests_option(PICO_HTTP)
-
-# Fuzzing is declared here so unsupported configurations report why it is
-# unavailable.
-house_cxx_declare_fuzzers_option(PICO_HTTP)
 
 # Example firmware images (benchmark app, etc.) are firmware-only.
 set(PICO_HTTP_ENABLE_EXAMPLES_DEFAULT OFF)
@@ -49,11 +46,43 @@ house_cxx_declare_install_option(PICO_HTTP)
 
 # Exported targets need their dependencies in an export set, so dependency
 # install rules are enabled before fetching.
-pico_family_propagate_install(PICO_HTTP EMB_UTIL)
+pico_family_propagate_install(PICO_HTTP EMB_UTIL EMB_HTTP)
 pico_family_dependency(emb_util
     REPOSITORY https://github.com/jamesfxley/emb-util.git
     REVISION 196bd9863c59d186e8c004070183df3ba548b642)
-pico_family_make_available(emb_util)
+pico_family_dependency(emb_http
+    REPOSITORY https://github.com/jamesfxley/emb-http.git
+    REVISION 02eb87331cd6cd4e861ae9b4202dec6600e4bbcc)
+
+# emb-http reads EMB_HTTP_PROFILE where it declares its own profile, so
+# PICO_HTTP_PROFILE is the only input when it is written here first. A build
+# whose parent has already configured emb-http, or whose command line or cache
+# gives EMB_HTTP_PROFILE another value, would give the two packages different
+# layouts, so that fails the configure instead of being overwritten. The cache
+# value this project wrote on an earlier configure is its own and is replaced,
+# so changing PICO_HTTP_PROFILE in an existing build tree keeps working.
+if(TARGET emb_http_config OR DEFINED EMB_HTTP_PROFILE)
+    set(pico_http_profile_is_ours FALSE)
+    if(NOT TARGET emb_http_config AND "${EMB_HTTP_PROFILE}" STREQUAL
+            "${PICO_HTTP_EMB_HTTP_PROFILE_WRITTEN}")
+        set(pico_http_profile_is_ours TRUE)
+    endif()
+    if(NOT pico_http_profile_is_ours AND NOT "${EMB_HTTP_PROFILE}" STREQUAL
+            "${PICO_HTTP_PROFILE}")
+        message(FATAL_ERROR
+            "PICO_HTTP_PROFILE is '${PICO_HTTP_PROFILE}' but EMB_HTTP_PROFILE "
+            "is '${EMB_HTTP_PROFILE}': the two packages would lay out their "
+            "classes differently. Give EMB_HTTP_PROFILE the same value, or set "
+            "only PICO_HTTP_PROFILE; where a parent project configures "
+            "emb-http, set PICO_HTTP_PROFILE to the parent's profile.")
+    endif()
+endif()
+set(EMB_HTTP_PROFILE "${PICO_HTTP_PROFILE}" CACHE STRING
+    "emb-http sizing profile, set from PICO_HTTP_PROFILE" FORCE)
+set(PICO_HTTP_EMB_HTTP_PROFILE_WRITTEN "${PICO_HTTP_PROFILE}" CACHE INTERNAL
+    "The EMB_HTTP_PROFILE value this project last wrote")
+
+pico_family_make_available(emb_util emb_http)
 
 # Only the firmware examples log; the library and its package do not depend
 # on pico-logging.
@@ -171,13 +200,8 @@ if(PICO_HTTP_ENABLE_INSTALL)
     # downstream tests.
     set(PICO_HTTP_EXPORT_TARGETS
         pico_http_strict
-        pico_http_core
         pico_http_lwipopts_assertions
         pico_http_lwipopts_fallback
-        pico_http_config
-        pico_http_util
-        pico_http_tcp
-        pico_http_http
     )
 
     # Internal export needed for the static library link closure. Its device
@@ -193,8 +217,6 @@ if(PICO_HTTP_ENABLE_INSTALL)
         list(APPEND PICO_HTTP_EXPORT_TARGETS
             pico_http_lwip_raw
             pico_http_lwip_pico_cyw43)
-    else()
-        list(APPEND PICO_HTTP_EXPORT_TARGETS pico_http_testing)
     endif()
 
     # It has no dependency outside the package, so it belongs to the main
@@ -297,6 +319,6 @@ unset(pico_http_lwip_raw_index)
         CONFIG_SNIPPET "${PICO_HTTP_SDK_CONFIG}"
         NAMESPACE pico_http
         TARGETS ${PICO_HTTP_EXPORT_TARGETS}
-        DEPENDS emb_util
+        DEPENDS emb_http
     )
 endif()

@@ -23,8 +23,8 @@
 #include <mutex>
 #include <span>
 
-#include "pico_http/config/sizing.hpp"
-#include "pico_http/tcp/tcp_transport.hpp"
+#include "emb_http/config/sizing.hpp"
+#include "emb_http/tcp/tcp_transport.hpp"
 
 /// \file posix_transport.cpp
 /// Transport over non-blocking POSIX sockets. The header documents the
@@ -82,10 +82,10 @@ void close_with_reset(int& fd) noexcept {
 // targets.
 bool would_block(int error) noexcept { return error == EAGAIN; }
 
-DisconnectReason reason_for_error(int error) noexcept {
+emb_http::DisconnectReason reason_for_error(int error) noexcept {
     return (error == ECONNRESET || error == EPIPE)
-               ? DisconnectReason::PEER_RESET
-               : DisconnectReason::ABORTED;
+               ? emb_http::DisconnectReason::PEER_RESET
+               : emb_http::DisconnectReason::ABORTED;
 }
 
 // Holds a flag set for the lifetime of the scope.
@@ -177,7 +177,7 @@ std::uint16_t local_port(int fd) noexcept {
 struct PosixTransport::PollSet {
     std::array<pollfd, POLL_SET_CAPACITY> fds{};
     // The connection behind fds[index + FIRST_SLOT_ENTRY].
-    std::array<ConnectionId, MAX_CONNECTIONS> ids{};
+    std::array<ConnectionId, emb_http::MAX_CONNECTIONS> ids{};
     std::size_t count = 0;
 
     static constexpr std::size_t WAKE_ENTRY = 0;
@@ -205,7 +205,7 @@ std::uint32_t PosixTransport::clock_ms() const {
     const auto since_epoch =
         std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now().time_since_epoch());
-    // The conversion keeps the low 32 bits: the wrap AR-7 handles.
+    // The conversion keeps the low 32 bits: the wrap emb_http:AR-7 handles.
     return static_cast<std::uint32_t>(since_epoch.count());
 }
 
@@ -262,7 +262,8 @@ std::size_t PosixTransport::send(ConnectionId client,
     const std::size_t accepted = slot->tx.write(data);
     if (!data.empty()) {
         // The writer resumes on on_writable(), which poll_once() raises once
-        // ring space is free, even if the socket takes every byte now.
+        // ring space is free, even if the socket takes every byte now
+        // (AR-15).
         slot->writable_due = true;
     }
     int error = 0;
@@ -289,7 +290,7 @@ void PosixTransport::consume(ConnectionId client, std::size_t bytes) {
         return;
     }
     // poll_once() reads the socket again once unconsumed bytes are below the
-    // window (AR-6).
+    // window (AR-16).
     slot->unconsumed -= std::min(bytes, slot->unconsumed);
 }
 
@@ -316,7 +317,7 @@ bool PosixTransport::wants_read(const Slot& slot) noexcept {
     if (slot.close_pending) {
         return !slot.peer_closed;  // read and discard until the peer's FIN
     }
-    return slot.unconsumed < ADVERTISED_RX_WINDOW;
+    return slot.unconsumed < emb_http::ADVERTISED_RX_WINDOW;
 }
 
 bool PosixTransport::work_pending() const {
@@ -448,8 +449,8 @@ bool PosixTransport::accept_pending() {
         const CallbackScope scope(*this);
         const ConnectionId id = clients_.acquire();
         if (!id.valid()) {
-            close_with_reset(fd);  // RR-3: the peer sees RST
-            notify_refused();      // OR-1 refusals_slot_full
+            close_with_reset(fd);  // emb_http:RR-3: the peer sees RST
+            notify_refused();      // emb_http:OR-1 refusals_slot_full
             continue;
         }
         Slot* slot = clients_.get(id);
@@ -489,16 +490,16 @@ void PosixTransport::service_slot(ConnectionId id, int revents) {
         return;
     }
     if (has_any(revents, ERROR_EVENTS)) {
-        // Reading is held off (AR-6), so the socket error is fetched directly.
-        // With no error pending the connection ends as PEER_CLOSED. On Linux
-        // a held-off socket that has not failed was seen to report POLLHUP
-        // only with an error pending (observed, UNCONFIRMED against kernel or
-        // poll(2) documentation), so no test reaches the zero case.
+        // Reading is held off (AR-16), so the socket error is fetched
+        // directly. With no error pending the connection ends as PEER_CLOSED.
+        // On Linux a held-off socket that has not failed was seen to report
+        // POLLHUP only with an error pending (observed, UNCONFIRMED against
+        // kernel or poll(2) documentation), so no test reaches the zero case.
         int error = 0;
         socklen_t length = sizeof error;
         static_cast<void>(
             ::getsockopt(slot->fd, SOL_SOCKET, SO_ERROR, &error, &length));
-        teardown(id, error == 0 ? DisconnectReason::PEER_CLOSED
+        teardown(id, error == 0 ? emb_http::DisconnectReason::PEER_CLOSED
                                 : reason_for_error(error));
     }
 }
@@ -510,10 +511,11 @@ void PosixTransport::read_slot(ConnectionId id) {
     }
     // A closing connection discards what it reads, so it may take a full
     // buffer. Otherwise at most one window is ever unconsumed, which is what
-    // lets the service's receive buffer hold every delivered byte (AR-6).
-    const std::size_t room = slot->close_pending
-                                 ? rx_scratch_.size()
-                                 : ADVERTISED_RX_WINDOW - slot->unconsumed;
+    // lets the service's receive buffer hold every delivered byte
+    // (AR-16).
+    const std::size_t room =
+        slot->close_pending ? rx_scratch_.size()
+                            : emb_http::ADVERTISED_RX_WINDOW - slot->unconsumed;
     const ssize_t got = ::recv(slot->fd, rx_scratch_.data(), room, 0);
     if (got > 0) {
         if (slot->close_pending) {
@@ -531,7 +533,7 @@ void PosixTransport::read_slot(ConnectionId id) {
             slot->peer_closed = true;
             finish_close_if_drained(id, *slot);
         } else {
-            teardown(id, DisconnectReason::PEER_CLOSED);
+            teardown(id, emb_http::DisconnectReason::PEER_CLOSED);
         }
         return;
     }
@@ -627,13 +629,13 @@ std::size_t PosixTransport::flush_tx(Slot& slot, int& error) {
 
 // The base disarms before this call and releases the slot afterwards.
 void PosixTransport::release_slot_resources(ConnectionId /*client*/, Slot& slot,
-                                            DisconnectReason reason) {
+                                            emb_http::DisconnectReason reason) {
     // A close that has not drained, or a peer that stopped cooperating, ends
     // with RST so the socket does not linger on unsent data.
     const bool reset = !slot.tx.empty() ||
-                       reason == DisconnectReason::ABORTED ||
-                       reason == DisconnectReason::TIMEOUT_DRAIN ||
-                       reason == DisconnectReason::TIMEOUT_WRITE;
+                       reason == emb_http::DisconnectReason::ABORTED ||
+                       reason == emb_http::DisconnectReason::TIMEOUT_DRAIN ||
+                       reason == emb_http::DisconnectReason::TIMEOUT_WRITE;
     if (reset) {
         close_with_reset(slot.fd);
     } else {

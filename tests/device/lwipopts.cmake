@@ -16,4 +16,4 @@ target_compile_definitions(pico_http_device_lwipopts INTERFACE
     $<BUILD_INTERFACE:LWIP_HAVE_LOOPIF=1>
     $<BUILD_INTERFACE:LWIP_SINGLE_NETIF=0>
     $<BUILD_INTERFACE:LWIP_NETIF_LOOPBACK_MULTITHREADING=0>)
-target_link_libraries(pico_http_device_lwipopts INTERFACE pico_http_config)
+target_link_libraries(pico_http_device_lwipopts INTERFACE emb_http::config)

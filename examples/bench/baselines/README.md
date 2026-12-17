@@ -1,6 +1,6 @@
 # Benchmark baselines
 
-This directory holds recorded `bench.py` measurements for review. A committed
+This directory holds recorded measurements of emb-http's `bench.py` for review. A committed
 run keeps its timestamp, firmware identity, profile, build type, board and
 conditions, and is never replaced to obtain a verdict. The bench's network
 address is replaced by `<bench-host>`.
@@ -19,7 +19,7 @@ change to the server. Both board and client use Wi-Fi, so client wiring cannot
 remove all radio interference.
 
 Functional/robustness checks and device-internal timing retain mechanised
-verdicts. A change to parser/service code or profile/lwipopts is a changed
+verdicts. A change to core code, adapter code or profile/lwipopts is a changed
 condition to document and investigate at review, not a reason to replace the
 recorded history. New JSON records numeric comparisons in `history_comparison`
 and the two burst summaries in `rf_health`; no automatic performance verdict
@@ -28,9 +28,10 @@ is inferred from either.
 ## Run conditions
 
 Board: Raspberry Pi Pico 2 W (RP2350), driven over Wi-Fi from the LAN by
-`bench.py --host <ip>`. RF health is checked with a short keep-alive HTTP
-burst before and after a sweep; RF-health drift stays in the record for review
-alongside the sweep.
+emb-http's `tools/bench/bench.py`, run as `--host <ip> --baseline-dir
+examples/bench/baselines --output-dir examples/bench/results` (git-ignored). RF
+health is checked with a short keep-alive HTTP burst before and after a sweep;
+RF-health drift stays in the record for review alongside the sweep.
 
 The bench image turns CYW43 power save off after it joins
 (`cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM)`), refuses to serve unless the
@@ -69,6 +70,17 @@ minimum from 20 repetitions at every swept size. The throughput expectation
 applies from 16 KiB. t2 and t20 record
 expectations beside measurements.
 
+## Record format
+
+The committed records are results `format_version` 1, run on 0.2.0 with the
+driver that then lived in this repository. emb-http's driver writes version 2
+and compares a version 1 or version 2 baseline alike, taking the profile, build
+type, board and `wifi_pm` from `conditions`. Its judgement is stricter than the
+one that produced these records (specification §11): t5, t7, t8 and t11 verdicts
+are tighter, and a figure the image cannot measure is recorded as `not
+measured`. A new run therefore differs from these records in verdict wording as
+well as in values; the files are not rewritten.
+
 ## Reading a run
 
 Run comparisons depend on the points below.
@@ -78,8 +90,8 @@ Run comparisons depend on the points below.
   to the server.
 - t2 can wait for PCB recycling if an earlier run leaves connections in
   TIME_WAIT, with no failures and normal percentiles. The reference
-  `MEMP_NUM_TCP_PCB` is 12. Check `/lwip_stats` for `tcp_pcb.used == 1` and
-  leave about two minutes between runs.
+  `MEMP_NUM_TCP_PCB` is 12. Leave about two minutes between runs; the
+  bench's `/stats` shows the connection counters.
 - RSSI is absent from run metadata. Throughput, latency and churn are reviewed
   with the recorded conditions.
 - Opening `MAX_CONNECTIONS` connections at the same instant can lose one
@@ -94,7 +106,7 @@ Run comparisons depend on the points below.
   reference configuration sets 1000 ms.
 
   An application supplying its own `lwipopts.h` and leaving lwIP's default
-  pays 3000 ms. PR-9 records the gap beside its documented `2 × RTO +
+  pays 3000 ms. `emb_http:PR-9` records the gap beside its documented `2 × RTO +
   delivery` expectation for review with the history; it does not fail the run.
 
 t20 records `stall_free_kbps` as bytes divided by the union of receiving

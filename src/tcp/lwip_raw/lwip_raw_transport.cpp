@@ -14,10 +14,10 @@
 #include <cstdint>
 #include <span>
 
+#include "emb_http/config/sizing.hpp"
+#include "emb_http/tcp/tcp_transport.hpp"
 #include "lwipopts.h"
-#include "pico_http/config/sizing.hpp"
 #include "pico_http/tcp/lwip_raw/lwip_platform.hpp"
-#include "pico_http/tcp/tcp_transport.hpp"
 
 // queue_room() evaluates LWIP_HOOK_TCP_OUT_TCPOPT_LENGTH, which may call a C
 // function that the application declares in LWIP_HOOK_FILENAME. lwIP's own
@@ -44,16 +44,18 @@ constexpr std::size_t MAX_RECVED_CHUNK = 0xFFFF;
 }  // namespace
 
 // Bind host-safe sizes to lwIP so the assembly window cannot be undersized
-// (AR-6).
-static_assert(TCP_MSS_BYTES == static_cast<std::size_t>(TCP_MSS),
-              "TCP_MSS_BYTES must match lwipopts TCP_MSS");
-static_assert(ADVERTISED_RX_WINDOW == static_cast<std::size_t>(TCP_WND),
-              "ADVERTISED_RX_WINDOW must match lwipopts TCP_WND");
-static_assert(TX_RING_CAPACITY <= static_cast<std::size_t>(TCP_SND_BUF),
+// (AR-16).
+static_assert(emb_http::TCP_MSS_BYTES == static_cast<std::size_t>(TCP_MSS),
+              "emb_http::TCP_MSS_BYTES must match lwipopts TCP_MSS");
+static_assert(emb_http::ADVERTISED_RX_WINDOW ==
+                  static_cast<std::size_t>(TCP_WND),
+              "emb_http::ADVERTISED_RX_WINDOW must match lwipopts TCP_WND");
+static_assert(emb_http::TX_RING_CAPACITY <=
+                  static_cast<std::size_t>(TCP_SND_BUF),
               "TX ring must fit within the lwIP send buffer (TCP_SND_BUF)");
 // The window must fit one uint16_t tcp_recved() call; consume() covers at
 // most one full RX buffer.
-static_assert(ADVERTISED_RX_WINDOW <= MAX_RECVED_CHUNK,
+static_assert(emb_http::ADVERTISED_RX_WINDOW <= MAX_RECVED_CHUNK,
               "advertised window must fit a single uint16_t tcp_recved()");
 
 namespace {
@@ -61,9 +63,9 @@ namespace {
 constexpr std::uint8_t POLL_INTERVAL_TICKS = 4;  // lwIP poll ticks (~2 s)
 
 // Bytes one tcp_write() call may take without lwIP refusing it for queue
-// length. A zero-copy write takes up to one pbuf to extend the last queued
-// segment and two for each new segment. lwIP refuses a write whose pbufs would
-// take the connection past TCP_SND_QUEUELEN, and counts the refusal as
+// length (AR-15). A zero-copy write takes up to one pbuf to extend the last
+// queued segment and two for each new segment. lwIP refuses a write whose pbufs
+// would take the connection past TCP_SND_QUEUELEN, and counts the refusal as
 // tcp.memerr. The segment arithmetic below is lwIP 2.2's tcp_write
 // (tcp_out.c).
 std::size_t queue_room(const tcp_pcb* pcb) {
@@ -111,9 +113,11 @@ std::size_t queue_room(const tcp_pcb* pcb) {
     return new_segments * payload;
 }
 
-// All lock-hold samples are written on the serialised async context (AR-3).
+// All lock-hold samples are written on the serialised async context
+// (emb_http:AR-3).
 #ifndef NDEBUG
-constexpr std::uint32_t LOCK_HOLD_BUDGET_US = 500;  // spec AR-3 p99 target
+constexpr std::uint32_t LOCK_HOLD_BUDGET_US =
+    500;  // spec emb_http:AR-3 p99 target
 
 struct LockHoldSampler {
     std::uint32_t samples = 0;
@@ -136,8 +140,9 @@ void record_lock_hold(std::uint32_t held_us) {
 #endif
 
 // Receive timing is recorded in every build type on the serialised async
-// context (PR-2).
-constexpr std::uint32_t RECEIVE_BUDGET_US = 1000;  // spec PR-2 internal share
+// context (emb_http:PR-2).
+constexpr std::uint32_t RECEIVE_BUDGET_US =
+    1000;  // spec emb_http:PR-2 internal share
 
 LwipRawTransport::ReceiveStats& receive_sample() noexcept {
     static LwipRawTransport::ReceiveStats sample{};
@@ -279,7 +284,8 @@ bool LwipRawTransport::listen(std::uint16_t port) {
     tcp_accept(server_pcb_, accept_callback);
 
     // Scan deadlines every 100 ms and run completions on the next turn of
-    // the platform's lwIP-safe context (TR-1..TR-5, AR-9).
+    // the platform's lwIP-safe context (emb_http:TR-1..emb_http:TR-5,
+    // emb_http:AR-9).
     platform_.start_scheduling(*this, TIMEOUT_SCAN_INTERVAL_MS);
     return true;
 }
@@ -304,7 +310,8 @@ void LwipRawTransport::close_client(ConnectionId client) {
 std::size_t LwipRawTransport::send(ConnectionId client,
                                    std::span<const std::uint8_t> data) {
     if (timing_receive_ && !receive_sent_) {
-        first_send_us_ = platform_.now_us();  // PR-2: processing ends here
+        first_send_us_ =
+            platform_.now_us();  // emb_http:PR-2: processing ends here
         receive_sent_ = true;
     }
     const LwipLock lock(platform_);
@@ -333,14 +340,16 @@ void LwipRawTransport::consume(ConnectionId client, std::size_t bytes) {
         return;
     }
     // Reopen the receive window only now that the app has taken the data
-    // (delayed tcp_recved — AR-6). Sizes per delivery are bounded by TCP_WND.
+    // (delayed tcp_recved — AR-16). Sizes per delivery are bounded by
+    // TCP_WND.
     tcp_recved(slot->pcb,
                static_cast<std::uint16_t>(std::min(bytes, MAX_RECVED_CHUNK)));
 }
 
 void LwipRawTransport::run_timeout_scan() { fire_expired_timeouts(); }
 
-// On the platform's context, so the sends this leads to are lwIP-legal (AR-3).
+// On the platform's context, so the sends this leads to are lwIP-legal
+// (emb_http:AR-3).
 void LwipRawTransport::run_completions() { notify_poll(); }
 
 void LwipRawTransport::signal_completion() { platform_.signal_completion(); }
@@ -380,9 +389,9 @@ void LwipRawTransport::flush_tx(Slot& slot) {
 
 // The base disarms before this call and releases the slot afterwards. The
 // error path has already cleared a freed PCB.
-void LwipRawTransport::release_slot_resources(ConnectionId /*client*/,
-                                              Slot& slot,
-                                              DisconnectReason /*reason*/) {
+void LwipRawTransport::release_slot_resources(
+    ConnectionId /*client*/, Slot& slot,
+    emb_http::DisconnectReason /*reason*/) {
     tcp_pcb* pcb = slot.pcb;
     slot.pcb = nullptr;
     if (pcb != nullptr) {
@@ -416,8 +425,9 @@ err_t LwipRawTransport::accept_callback(void* arg, tcp_pcb* new_pcb,
     const CallbackScope scope(*self);
     const ConnectionId id = self->clients_.acquire();
     if (!id.valid()) {
-        self->notify_refused();  // OR-1 refusals_slot_full
-        tcp_abort(new_pcb);  // no slot: refuse at the TCP layer (BR-6, RR-3)
+        self->notify_refused();  // emb_http:OR-1 refusals_slot_full
+        tcp_abort(new_pcb);  // no slot: refuse at the TCP layer (emb_http:BR-6,
+                             // emb_http:RR-3)
         return ERR_ABRT;
     }
     Slot* slot = self->clients_.get(id);
@@ -461,7 +471,7 @@ err_t LwipRawTransport::recv_callback(void* arg, tcp_pcb* pcb, pbuf* head,
     const CallbackScope scope(*self);
     if (head == nullptr) {
         self->teardown(self->clients_.id_at(slot->index),
-                       DisconnectReason::PEER_CLOSED);
+                       emb_http::DisconnectReason::PEER_CLOSED);
         return self->consume_abort(pcb);
     }
     if (err != ERR_OK) {
@@ -482,7 +492,8 @@ err_t LwipRawTransport::recv_callback(void* arg, tcp_pcb* pcb, pbuf* head,
             static_cast<const std::uint8_t*>(chunk->payload), chunk->len);
         self->notify_receive(id, seg);
     }
-    // Processing ends at first send; total ends at callback return (PR-2).
+    // Processing ends at first send; total ends at callback return
+    // (emb_http:PR-2).
     const std::uint32_t end_us = self->platform_.now_us();
     self->timing_receive_ = false;
     record_receive(
@@ -516,7 +527,7 @@ err_t LwipRawTransport::sent_callback(void* arg, tcp_pcb* pcb,
 
 err_t LwipRawTransport::poll_callback(void* arg, tcp_pcb* pcb) {
     // Polling advances TX and drained close. The periodic worker enforces
-    // deadlines (TR-1..5).
+    // deadlines (emb_http:TR-1..5).
     auto* slot = static_cast<Slot*>(arg);
     if (slot == nullptr) {
         return ERR_OK;  // no slot: see the note in recv_callback
@@ -542,9 +553,9 @@ void LwipRawTransport::error_callback(void* arg, err_t err) {
     LwipRawTransport* self = slot->owner;
     const CallbackScope scope(*self);
     slot->pcb = nullptr;
-    const DisconnectReason reason = (err == ERR_RST)
-                                        ? DisconnectReason::PEER_RESET
-                                        : DisconnectReason::ABORTED;
+    const emb_http::DisconnectReason reason =
+        (err == ERR_RST) ? emb_http::DisconnectReason::PEER_RESET
+                         : emb_http::DisconnectReason::ABORTED;
     self->teardown(self->clients_.id_at(slot->index), reason);
 }
 
