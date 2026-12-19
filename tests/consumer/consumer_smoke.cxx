@@ -8,9 +8,6 @@
 
 #include "emb_http/emb_http.hpp"
 #include "emb_http/testing/fake_tcp_transport.hpp"
-#ifdef CONSUMER_POSIX
-#include "pico_http/tcp/posix/posix_transport.hpp"
-#endif
 
 namespace {
 
@@ -50,24 +47,5 @@ int main() {
         return 1;
     }
     service.stop();
-
-#ifdef CONSUMER_POSIX
-    // The Linux host package carries the POSIX transport. Listening on an
-    // ephemeral port and polling once checks its archive linkage.
-    pico_http::PosixTransport posix;
-    if (!posix.listen(0) || posix.bound_port() == 0 ||
-        posix.poll_once(0) != pico_http::PollStatus::IDLE) {
-        std::puts("the installed package's PosixTransport did not run");
-        return 1;
-    }
-
-    // The package's transport serves the core's service.
-    emb_http::HttpService served(std::make_unique<pico_http::PosixTransport>());
-    if (!served.start(0)) {
-        std::puts("the installed package's PosixTransport did not serve");
-        return 1;
-    }
-    served.stop();
-#endif
     return 0;
 }

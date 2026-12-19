@@ -31,8 +31,8 @@ board, the firmware commit and the wiring where it matters.
 
 Changes to the portable core, its specification or its requirements other than
 AR-8, AR-10, AR-12, AR-15 and AR-16 belong in
-[emb-http](https://github.com/jamesfxley/emb-http). This repository holds the Pico and POSIX adapters, the lwIP configuration they
-require and the benchmark image.
+[emb-http](https://github.com/jamesfxley/emb-http). This repository holds the Pico adapters, the lwIP configuration they require
+and the benchmark image.
 
 Issue titles state an observable fact, without type prefixes. Discuss substantial
 changes before implementation, and record deliberately deferred work in

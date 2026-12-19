@@ -40,10 +40,4 @@ if(PICO_SDK_PATH)
         pico_http::lwip_pico_cyw43)
 else()
     target_link_libraries(consumer_smoke PRIVATE emb_http::testing)
-    # A Linux host package must offer the POSIX transport; naming it here
-    # fails the configure if the export is missing.
-    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-        target_link_libraries(consumer_smoke PRIVATE pico_http::posix)
-        target_compile_definitions(consumer_smoke PRIVATE CONSUMER_POSIX)
-    endif()
 endif()

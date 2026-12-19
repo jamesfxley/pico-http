@@ -1,11 +1,10 @@
 # pico-http
 
 pico-http is the Pico 2 W (RP2350) lwIP raw-API transport for emb-http's
-HTTP/1.1 server, with a POSIX socket transport for Linux hosts.
-It depends on emb-http, which holds the portable core, and on emb-util; its
-firmware examples also use pico-logging. It
-uses House through the pinned pico-tooling family. This guide covers local
-commands, layout and constraints.
+HTTP/1.1 server. It depends on emb-http, which holds the portable core, and on
+emb-util; its firmware examples also use pico-logging. It uses House through
+the pinned pico-tooling family. This guide covers local commands, layout and
+constraints.
 
 The [pinned standard](../infra/house/standard/README.md) owns engineering
 and C++ policy.
@@ -51,11 +50,6 @@ evidence.
   the producer also use.
 - `src/tcp/lwip_pico_cyw43/` holds the Pico cyw43 implementation of emb-http's
   transport interface and the `make_http_service()` factory.
-- `src/tcp/posix/` holds `PosixTransport` for Linux hosts: the application
-  calls `poll_once()` on its own thread, and the target needs no lwIP. It is
-  built when the system is Linux and the build is not firmware, and the package
-  exports it with the host targets; the consumer gate links it, and
-  `tests/posix/` runs it over loopback sockets.
 - `src/lwipopts/` asserts the application configuration that any platform
   needs, in one translation unit; the Pico glue asserts its own options in
   `src/tcp/lwip_pico_cyw43/`. `src/lwipopts_reference/` supplies an explicitly

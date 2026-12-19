@@ -10,7 +10,7 @@ elf = "build-firmware/examples/bench/pico_http_bench.elf"
 ram_kib = 104
 flash_kib = 464
 owned_prefix = "."
-owned_kib = 48
+owned_kib = 16
 
 [[footprint]]
 name = "bench p8-rp2350"
@@ -18,7 +18,7 @@ elf = "build-firmware/examples/bench/pico_http_bench.elf"
 ram_kib = 130
 flash_kib = 464
 owned_prefix = "."
-owned_kib = 48
+owned_kib = 16
 when = { profile = "p8-rp2350" }
 
 [[footprint]]
@@ -28,7 +28,7 @@ elf = "build-firmware/tests/device/pico_http_device_tests.elf"
 ram_kib = 160
 flash_kib = 256
 owned_prefix = "."
-owned_kib = 64
+owned_kib = 24
 
 [[footprint]]
 name = "device tests p8-rp2350"
@@ -37,4 +37,4 @@ elf = "build-firmware/tests/device/pico_http_device_tests.elf"
 ram_kib = 192
 flash_kib = 256
 owned_prefix = "."
-owned_kib = 64
+owned_kib = 24
