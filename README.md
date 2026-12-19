@@ -2,12 +2,13 @@
 
 [![CI](https://github.com/jamesfxley/pico-http/actions/workflows/ci.yml/badge.svg)](https://github.com/jamesfxley/pico-http/actions/workflows/ci.yml)
 
-pico-http serves HTTP from a Raspberry Pi Pico 2 W over lwIP and from a Linux
-host over POSIX sockets. It is the transport adapter of
+pico-http serves HTTP from a Raspberry Pi Pico 2 W over lwIP. It is the
+transport adapter of
 [emb-http](https://github.com/jamesfxley/emb-http), the portable HTTP/1.1
 server core, which moved there from this repository. The adapters implement
 `ITcpTransport`; `HttpService`, the parser and the sizing profiles are
-emb-http's.
+emb-http's. To serve from a Linux host over POSIX sockets, use
+[posix-http](https://github.com/jamesfxley/posix-http).
 
 All adapter symbols live in `namespace pico_http` with headers under the
 `pico_http/` prefix. The core's symbols live in `namespace emb_http` with
@@ -54,15 +55,13 @@ Routes, body modes, keep-alive, timeouts, limits, statistics and the host
 test double are emb-http's; its [usage
 guide](https://github.com/jamesfxley/emb-http/blob/v0.1.1/docs/usage-guide.md)
 covers them. This repository's [usage guide](docs/usage-guide.md) covers the
-firmware setup, the Linux host transport, a port to another lwIP platform and
-the benchmark image.
+firmware setup, a port to another lwIP platform and the benchmark image.
 
 ## Layout
 
 | Target | Contents |
 |---|---|
 | `pico_http::lwip_raw` | `LwipRawTransport`, the generic lwIP raw-API transport. Its sources name no Pico SDK header and take the lwIP lock, clocks, periodic scan and completion path from `ILwipPlatform`. It builds in firmware builds against the SDK's lwIP, and in a build without the SDK that names its lwIP in `PICO_HTTP_LWIP_TARGET`; host tests build it over a loopback lwIP |
-| `pico_http::posix` | `PosixTransport`, a transport over non-blocking POSIX sockets for Linux hosts. The application calls `poll_once()` on its own thread and every callback runs inside it; `poll(2)` supplies readiness and a self-pipe wakes it for deferred completions. It needs no lwIP and no Pico SDK, is never built for firmware or on a host that is not Linux, and installs with the host package |
 | `pico_http::lwip_pico_cyw43` | `LwipPicoCyw43Platform` (cyw43_arch, async context, critical section), `LwipPicoCyw43Transport` and `make_http_service()` from `pico_http/tcp/lwip_pico_cyw43/default_service.hpp` (firmware builds only) |
 | `pico_http::lwipopts_assertions` | What the generic lwIP transport requires of the application's `lwipopts.h`; the Pico glue asserts `NO_SYS == 1` itself. Assertions only; it defines no lwIP option |
 | `pico_http::lwipopts_fallback` | A reference configuration meeting them, to copy or to name in `PICO_LWIPOPTS_TARGET`. Outside the automatic link graph |
@@ -77,20 +76,6 @@ Product dependency pins live in CMakeLists.txt: emb-http and emb-util for the
 library, and pico-logging for the firmware examples only.
 The `infra` submodule supplies the pinned family and House build support.
 Source overrides are explicit; sibling checkouts are not discovered.
-
-## Serving from a Linux host
-
-On a Linux host, link `pico_http::posix` and `emb_http::http`, give the
-service a `PosixTransport` and call `poll_once()` in a loop on your own thread.
-No thread is started for you. The transport listens on the IPv6 wildcard
-address, which also accepts IPv4. The [usage guide](docs/usage-guide.md#serving-from-a-linux-host)
-has the loop, its threading rules and how its receive window and drain close
-differ from the lwIP transport. An installed host package exports the target:
-
-```cmake
-find_package(pico_http CONFIG REQUIRED)
-target_link_libraries(app PRIVATE pico_http::posix emb_http::http)
-```
 
 ## Building without the Pico SDK
 
@@ -124,8 +109,8 @@ find_package(pico_http CONFIG REQUIRED COMPONENTS lwip_raw)
 target_link_libraries(app PRIVATE pico_http::lwip_raw)
 ```
 
-A consumer that does not request the component, such as one using only
-`pico_http::posix`, needs no lwIP and leaves the variable unset. Requesting the
+A consumer that does not request the component needs no lwIP and leaves the
+variable unset. Requesting the
 component without the variable, with a name that is not a target, or from a
 package built without `lwip_raw`, leaves `pico_http_lwip_raw_FOUND` false. With
 `REQUIRED` the `find_package` error gives the reason, and with `COMPONENTS`
@@ -164,8 +149,8 @@ profile matrix. [The family build guide](infra/docs/build.md) covers shared
 commands. Device benchmarks are separate from build and static-footprint checks.
 
 Host tests are configured only when pico-http is the top-level project and
-not cross-compiling. They cover the two transports; the core's tests run in
-emb-http.
+not cross-compiling. They cover the generic lwIP transport; the core's tests run
+in emb-http.
 
 `tests/device/` checks TCP backpressure, receive-window reopening, connection
 capacity and deferred completion over lwIP loopback. It bypasses CYW43 Wi-Fi
@@ -235,9 +220,9 @@ the supported surface. Their constraints are in [future work](docs/future-work.m
   the adapters; its requirement IDs, the performance targets it sets for the
   core's requirements and the traceability matrix
 - [Architecture](docs/architecture.md): how the adapters work: the lwIP
-  transport, its Pico glue and the POSIX transport
-- [Usage guide](docs/usage-guide.md): firmware setup, the Linux host
-  transport, a port to another lwIP platform, the benchmark image
+  transport and its Pico glue
+- [Usage guide](docs/usage-guide.md): firmware setup, a port to another lwIP
+  platform, the benchmark image
 - [Benchmark suite](examples/bench/README.md): the benchmark image, how to
   run emb-http's driver against it and what its cases check
 - [Standing deviations](docs/deviations.md): scope-wide rule suppressions and

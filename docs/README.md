@@ -5,8 +5,8 @@
 | [traceability-exceptions.txt](traceability-exceptions.txt) | Requirements no source file can cite (EN-02.7). | Reviewing uncitable requirements. |
 | [orientation.md](orientation.md) | How this repository is built and gated, how it is laid out, and the repository's invariants and traps | Working in it for the first time, or before an edit |
 | [technical-specification.md](technical-specification.md) | Normative. Scope, platform constraints, resource budgets, this repository's requirements (AR-8, AR-10, AR-12, AR-15, AR-16), the target values it holds for emb-http's requirements, and the traceability matrix. | Deciding what the adapters must do, or citing a requirement from code |
-| [architecture.md](architecture.md) | How the adapters work: connection identity, the POSIX transport, teardown, the RX and TX paths, timeouts and the test coverage. The core's architecture is emb-http's. | Changing the internals |
-| [usage-guide.md](usage-guide.md) | Practical usage: firmware setup, power save, the Linux host transport, porting to another lwIP platform and the benchmark image. Routes, body modes and limits are emb-http's usage guide. | Building an application on the adapters |
+| [architecture.md](architecture.md) | How the adapters work: connection identity, teardown, the RX and TX paths, timeouts and the test coverage. The core's architecture is emb-http's. | Changing the internals |
+| [usage-guide.md](usage-guide.md) | Practical usage: firmware setup, power save, porting to another lwIP platform and the benchmark image. Routes, body modes and limits are emb-http's usage guide. | Building an application on the adapters |
 | [future-work.md](future-work.md) | Work deliberately not done, one entry per deferral, with its reason and cost (`EN-03.7`) | Asking whether something absent is planned, or before proposing a feature |
 | [deviations.md](deviations.md) | Standing (scope-wide) deviations from the coding standard, each with a rationale, a risk assessment and a review date | Adding or reviewing a suppression |
 | [deviation-budget.txt](deviation-budget.txt) | One suppression ceiling per language, governed by EN-00.6 | Same |

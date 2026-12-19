@@ -1,7 +1,7 @@
 # Using pico-http
 
-This guide covers the firmware setup, the Linux host transport, a port to
-another lwIP platform and the benchmark image. The core's own topics, such as
+This guide covers the firmware setup, a port to another lwIP platform and the
+benchmark image. The core's own topics, such as
 routes, handlers, body modes and statistics, are in [emb-http's usage
 guide](https://github.com/jamesfxley/emb-http/blob/v0.1.1/docs/usage-guide.md).
 [Architecture](architecture.md) explains the implementation.
@@ -58,65 +58,6 @@ datasheet gives about 37 mA for the radio listening without power save against
 about 1.3 mA on average under PM2 (DTIM1, 100 ms beacons), as design goals
 rather than board measurements. A longer PM2 sleep return, set through
 `cyw43_pm_value()`, lies between the two and is not measured.
-
-## Serving from a Linux host
-
-`PosixTransport` (`pico_http/tcp/posix/posix_transport.hpp`, target
-`pico_http::posix`) serves over non-blocking POSIX sockets. The application owns
-the thread: it calls `poll_once()` in a loop, and every handler and event
-callback runs inside that call. The service owns the transport, so keep a
-reference to it before handing it over.
-
-<!-- example: posix_serving -->
-```cpp
-#include <atomic>
-#include <emb_http/emb_http.hpp>
-#include <memory>
-#include <pico_http/tcp/posix/posix_transport.hpp>
-#include <utility>
-
-std::atomic<bool> stop_requested{false};  // set by another thread or a signal handler
-
-auto transport = std::make_unique<pico_http::PosixTransport>();
-pico_http::PosixTransport& loop = *transport;  // the service owns the transport
-auto server = std::make_unique<emb_http::HttpService>(std::move(transport));
-const bool routed = server->add_route(
-    "GET", "/status",
-    [](const emb_http::HTTPRequestView&, emb_http::HTTPResponse& res) {
-        res.set_body("ok");
-        return emb_http::Disposition::COMPLETE;
-    });
-if (!routed || !server->start(8080)) { /* the route or the port failed */ }
-
-while (!stop_requested.load()) {
-    // Sleeps for traffic, a deadline or a wake-up, at most 100 ms.
-    if (loop.poll_once(100) == pico_http::PollStatus::FAILED) {
-        break;
-    }
-}
-server->stop();
-```
-
-`poll_once(timeout_ms)` waits at most the timeout, or until the nearest armed
-deadline if that is sooner, then accepts connections, reads, writes and fires
-expired deadlines. It returns `PollStatus::IDLE` or `ACTIVE`, `INTERRUPTED`
-when a signal ended the wait (EINTR; it does not retry, so call it again),
-`NOT_LISTENING` before `start()` or after `stop()`, and `FAILED` if `poll(2)`
-fails or a callback called `poll_once()`. `start(0)` takes an ephemeral port,
-which `bound_port()` reports.
-
-Threading: call everything on the polling thread, including from handlers,
-except `signal_completion()` and the completion lock, which any thread may use.
-`HttpService::respond()` is therefore safe from a worker thread: it publishes
-under the completion lock and wakes `poll_once()`, and the response is sent on
-the polling thread. `signal_completion()` is also safe from a signal handler,
-since it is one `write(2)` that preserves `errno`. The completion lock is a
-`std::mutex`, so a handler must not call `respond()`.
-
-The receive window and the drain close differ from the lwIP transport; the
-[specification](technical-specification.md) records how (AR-16, `emb_http:TR-5`). For
-the application, a peer that is slow to close, and not only one that is slow to
-read, is counted as `timeout_drain`.
 
 ## Porting to another lwIP platform
 

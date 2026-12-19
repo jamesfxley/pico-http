@@ -15,6 +15,7 @@
 #include <lwip/timeouts.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -41,7 +42,8 @@
 /// discipline, emb_http:AR-4 stale ids, emb_http:AR-5 backpressure,
 /// AR-15 write sizing, AR-16 receive window, emb_http:AR-9 completion,
 /// emb_http:BR-6 and emb_http:RR-3 refusal, emb_http:PR-2 receive timing,
-/// emb_http:TR-1 header timeout, emb_http:TR-5 drain linger.
+/// emb_http:TR-1 to emb_http:TR-4 and emb_http:TR-6 deadlines, emb_http:TR-5
+/// drain linger, emb_http:AR-7 clock wrap.
 
 // The clock lwIP and the fake platform share. lwIP's NO_SYS port asks the
 // application for it. Both functions are declared by lwIP's headers.
@@ -843,6 +845,75 @@ TEST_F(LwipRawTransportTest, ClearedTimeoutDoesNotFire) {
 
     EXPECT_TRUE(events().disconnects.empty());
     EXPECT_TRUE(transport().is_open(id));
+}
+
+// emb_http:TR-1, emb_http:TR-2, emb_http:TR-3, emb_http:TR-4, emb_http:TR-6:
+// a deadline of each kind fires at its time, not before, and reports the reason
+// of its kind.
+TEST_F(LwipRawTransportTest, EachTimeoutKindClosesWithItsReason) {
+    struct Case {
+        TimeoutKind kind;
+        DisconnectReason reason;
+    };
+
+    constexpr std::array<Case, 5> CASES{{
+        {.kind = TimeoutKind::HEADER,
+         .reason = DisconnectReason::TIMEOUT_HEADER},
+        {.kind = TimeoutKind::BODY, .reason = DisconnectReason::TIMEOUT_BODY},
+        {.kind = TimeoutKind::IDLE, .reason = DisconnectReason::TIMEOUT_IDLE},
+        {.kind = TimeoutKind::WRITE, .reason = DisconnectReason::TIMEOUT_WRITE},
+        {.kind = TimeoutKind::HANDLER,
+         .reason = DisconnectReason::TIMEOUT_HANDLER},
+    }};
+    constexpr std::uint32_t DEADLINE_MS = 100;
+    ASSERT_TRUE(transport().listen(PORT));
+    for (const Case& test_case : CASES) {
+        SCOPED_TRACE(static_cast<int>(test_case.kind));
+        const std::size_t connects_before = events().connects.size();
+        const std::size_t disconnects_before = events().disconnects.size();
+        connect_client();
+        ASSERT_EQ(events().connects.size(), connects_before + 1);
+        const ConnectionId id = events().connects.back();
+        transport().arm_timeout(id, test_case.kind, DEADLINE_MS);
+
+        test_clock_ms() += DEADLINE_MS - 1;
+        platform().run_timeout_scan();
+        EXPECT_TRUE(transport().is_open(id)) << "fired early";
+
+        test_clock_ms() += 1;
+        platform().run_timeout_scan();
+        EXPECT_FALSE(transport().is_open(id));
+        ASSERT_EQ(events().disconnects.size(), disconnects_before + 1);
+        EXPECT_EQ(events().disconnects.back().reason, test_case.reason);
+        settle();
+    }
+}
+
+// emb_http:AR-7: a deadline on the far side of the 32-bit clock wrap fires at
+// its time and not before.
+TEST_F(LwipRawTransportTest, ADeadlineHoldsAcrossTheClockWrap) {
+    listen_and_connect();
+    ASSERT_EQ(events().connects.size(), 1U);
+    const ConnectionId id = events().connects.front();
+    constexpr std::uint32_t DEADLINE_MS = 100;
+    test_clock_ms() = UINT32_MAX - (DEADLINE_MS / 2);
+    // lwIP's own timers share the clock, so they move with it.
+    sys_restart_timeouts();
+    transport().arm_timeout(id, TimeoutKind::IDLE, DEADLINE_MS);
+
+    platform().run_timeout_scan();
+    EXPECT_TRUE(transport().is_open(id)) << "fired before the wrap";
+    test_clock_ms() += DEADLINE_MS - 1;
+    ASSERT_LT(test_clock_ms(), DEADLINE_MS) << "the clock did not wrap";
+    platform().run_timeout_scan();
+    EXPECT_TRUE(transport().is_open(id)) << "fired early";
+
+    test_clock_ms() += 1;
+    platform().run_timeout_scan();
+    EXPECT_FALSE(transport().is_open(id));
+    ASSERT_EQ(events().disconnects.size(), 1U);
+    EXPECT_EQ(events().disconnects.front().reason,
+              DisconnectReason::TIMEOUT_IDLE);
 }
 
 // emb_http:BR-6, emb_http:RR-3: with every slot taken, the next connection is

@@ -117,31 +117,72 @@ pico-http.
 The bench reference records, run on 0.2.0, are in
 `examples/bench/baselines/`.
 
-## FW-5 — The POSIX transport on hosts other than Linux
+## FW-5 — Dropped
+
+The POSIX transport left this repository; its deferral is `posix-http:FW-5`.
+
+## FW-6 — A CI firmware cell with the device lwIP options
 
 ### What is absent
 
-`pico_http::posix` is built only on Linux. macOS, the BSDs and Windows
-configure without it.
+No CI job builds firmware with `pico_http_device_lwipopts`, the whole-build
+lwIP configuration of `tests/device/lwipopts.cmake`. The firmware cells of CI
+set `HOUSE_MATRIX_LWIPOPTS` to `pico_http_lwipopts_fallback` only, so a break
+in the device configuration is found in a device session and not by CI.
 
 ### Why it is not built
 
-The transport creates its sockets and pipe with `accept4()`, `pipe2()` and the
-`SOCK_NONBLOCK` and `SOCK_CLOEXEC` flags, which Linux and some BSDs provide. A
-host without them sets the flags afterwards with `fcntl()`, a variadic call
-that the repository's lint forbids without a suppression, and nothing here
-runs on those hosts to test it. Windows has no `poll(2)` or `pipe2()`.
+A further firmware cell adds a full firmware build to every CI run for a
+configuration that only the device-test image uses.
 
 ### What would have to be true to build it
 
-A host that provides the calls above is added to the build condition and its
-host tests run in CI. A host that lacks them needs a design for setting the
-flags that the lint accepts, or an approved suppression, and a test run on that
-host.
+The `firmware` group of `house.toml` gains a leg whose `lwipopts` is
+`pico_http_device_lwipopts`, building the firmware tree without flashing it,
+and the added CI time is accepted.
 
 ### Version cost
 
-Not breaking under `EN-06.1`: it adds a target on hosts that lack it.
+Not breaking under `EN-06.1`: it changes CI and no installed interface.
+
+### Affected repositories
+
+pico-http.
+
+## FW-7 — The installed package checks the emb-http it finds
+
+### What is absent
+
+The installed package does not check, when it is found, that the emb-http
+package it finds has the version and the sizing profile the package was built
+with. Its configuration file calls `find_dependency(emb_http CONFIG)` with no
+version and no profile test, so any emb-http package that provides a
+configuration is accepted. The profile changes the class layouts that the
+package's archives were compiled with.
+
+Only one later check exists. `emb_http::HttpService` compares the caller's
+profile binding with its library's at construction and aborts on a mismatch;
+that covers the service's own layout at run time, not the layouts of the
+adapter classes in this package, and not the version.
+
+### Why it is not built
+
+A configure-time check needs the version and profile of the emb-http that the
+package was built with recorded in it, and a decision on how far a version may
+differ. No consumer gate case pairs the package with a different emb-http, so
+nothing exercises a mismatch.
+
+### What would have to be true to build it
+
+The package configuration records the emb-http version and profile it was built
+with, requests that version in `find_dependency` and fails with a message
+naming both profiles when the consumer's differs. A consumer gate case for each
+refusal is added.
+
+### Version cost
+
+Breaking under `EN-06.1` for a consumer that pairs the package with another
+emb-http version or profile: it configures today and would fail to configure.
 
 ### Affected repositories
 

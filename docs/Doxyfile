@@ -5,9 +5,8 @@
 @INCLUDE      = Doxyfile.base
 
 PROJECT_NAME  = pico-http
-PROJECT_BRIEF = "lwIP and POSIX transports for emb-http on the Raspberry Pi Pico 2 W"
+PROJECT_BRIEF = "lwIP transports for emb-http on the Raspberry Pi Pico 2 W"
 INPUT         = src/tcp/lwip_pico_cyw43/include \
                 src/tcp/lwip_raw/include \
-                src/tcp/posix/include \
                 src/lwipopts/include \
                 src/lwipopts_reference/include
