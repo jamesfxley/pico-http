@@ -7,7 +7,7 @@ include(cmake/pico_family_bootstrap.cmake)
 # checked (AR-12).
 pico_family_bootstrap(PICO_HTTP PLATFORM rp2350 CYW43)
 
-project(pico_http VERSION 0.2.0 LANGUAGES C CXX ASM)
+project(pico_http VERSION 0.3.0 LANGUAGES C CXX ASM)
 
 house_cxx_common_settings(${PICO_HTTP_BUILD_FIRMWARE})
 pico_family_init_sdk(${PICO_HTTP_BUILD_FIRMWARE})
